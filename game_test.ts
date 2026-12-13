@@ -696,8 +696,13 @@ Deno.test("Drops award medals, shared power and both weapon paths in order", () 
       !g.shots.every((s) => s.kind === kind && (s.damage ?? 0) >= 2) ||
       g.shots.length !== 2
     ) throw Error("Missing " + kind);
-    if (i < 3) take(big);
-    if (i < 2) take(big);
+    for (let n = 0; n < (i < 2 ? 2 : i === 2 ? 1 : 0); n++) {
+      take(big);
+      if (Number(g.gear.power) !== 1) {
+        throw Error("Weapon upgrade must reset power");
+      }
+      take(medium);
+    }
   }
   if (g.gear.secondary !== 2) throw Error("Missing special upgrade");
   run(g, 2, "KeyM");
@@ -1064,5 +1069,47 @@ Deno.test("OSD tracks upgrades, deployment and recharge across weapon changes", 
     if (meters(g).loop !== 0) throw Error("Loop launch");
     run(g, feel.loopCooldown + .02);
     if (meters(g).loop !== 1) throw Error("Loop recharge");
+  }
+});
+
+Deno.test("Hits drain power and unwind weapon upgrades in reverse order", () => {
+  const g = new Game();
+  g.time = 2;
+  g.y = 500;
+  g.enemies = [];
+  const take = (kind: "primary" | "secondary" | "power") => {
+    g.gear.drops.push({ kind, x: g.x, y: g.y, age: 0 });
+    run(g, 1 / 120);
+  };
+  const hit = () => {
+    g.shots.push({ kind: "red", x: g.x, y: g.y, vx: 0, vy: 0, life: 1 / 120 });
+    run(g, 1 / 120);
+    g.shots = [];
+  };
+  const check = (primary: number, secondary: number, power: number) => {
+    if (
+      g.gear.primary !== primary || g.gear.secondary !== secondary ||
+      g.gear.power !== power
+    ) throw Error(JSON.stringify(meters(g)));
+  };
+  hit();
+  check(0, 0, 1);
+  take("primary");
+  take("secondary");
+  take("power");
+  hit();
+  check(1, 1, 2);
+  g.shield = 0;
+  hit();
+  check(1, 1, 1);
+  g.shield = 0;
+  hit();
+  check(1, 0, 5);
+  g.gear.power = 1;
+  g.shield = 0;
+  hit();
+  check(0, 0, 5);
+  if (g.gear.best.primary !== 1 || g.gear.best.secondary !== 1) {
+    throw Error("Lost recovery checkpoint");
   }
 });

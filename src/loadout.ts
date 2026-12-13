@@ -64,6 +64,23 @@ export class Loadout {
   drops: Pickup[] = [];
   message = "";
   messageUntil = 0;
+  private upgrades: ("primary" | "secondary")[] = [];
+  losePower(g: Game) {
+    this.remember();
+    if (this.power > 1) {
+      this.power--;
+      this.message = "POWER " + this.power;
+    } else {
+      const slot = this.upgrades.pop() ??
+        (this.primary ? "primary" : "secondary");
+      if (!this[slot]) return;
+      this[slot]--;
+      this.power = 5;
+      this.message = "DOWN TO " +
+        (slot === "primary" ? primaryNames[this.primary] : this.secondaryName);
+    }
+    this.messageUntil = g.time + .85;
+  }
   private chime = 0;
   private nextPrimary = true;
   private robotTimer = 0;
@@ -98,6 +115,7 @@ export class Loadout {
     this.messageUntil = 0;
     this.drops = this.drops.filter((p) => !p.recovery);
     Object.assign(this, initial());
+    this.upgrades = [];
     // Each token carries an absolute checkpoint, so collection order cannot
     // downgrade a weapon or duplicate levels across consecutive deaths.
     const missing: Pickup[] = [];
@@ -163,6 +181,13 @@ export class Loadout {
       else if (this.power < 5) this.power++;
       else g.score += 500;
 
+      // Recovery restores checkpoints in any order, including power first.
+      for (const slot of ["primary", "secondary"] as const) {
+        for (let level = previous[slot]; level < this[slot]; level++) {
+          this.upgrades.push(slot);
+          if (!p.recovery) this.power = 1;
+        }
+      }
       this.remember();
     }
     this.message = p.recovery
@@ -236,6 +261,7 @@ export class Loadout {
         this.messageUntil = g.time + .85;
         this.secondary = 0;
         this.best.secondary = 0;
+        this.upgrades = this.upgrades.filter((slot) => slot !== "secondary");
         this.remember();
       } else {
         g.missileDuration = g.missile = 1.35 * cooldown;

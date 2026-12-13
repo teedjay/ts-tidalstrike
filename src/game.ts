@@ -96,6 +96,7 @@ export class Game {
   }
   private hurt(duration: number) {
     this.hp--;
+    this.gear.losePower(this);
     this.shield = duration;
     this.burst(this, 24);
     if (this.hp) this.sound("hurt");
