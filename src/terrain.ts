@@ -96,7 +96,8 @@ fn country(p:vec2f,grass:vec3f,t:f32)->vec3f{
 const volcano=vec2f(${vent.x}.,${vent.d}.);
 struct Ridge{
  @builtin(position) pos:vec4f,
- @location(0) world:vec3f
+ @location(0) world:vec3f,
+ @location(1) lift:f32
 }
 @vertex fn mountain(@builtin(vertex_index) i:u32)->Ridge{
  let cell=i/6u;
@@ -114,13 +115,15 @@ struct Ridge{
  let height=mix(cone,z,smoothstep(112.,207.,radial));
  var elevation=height;
  if(p.y>5650.){elevation=mix(height,expeditionHeight(p,rough),smoothstep(5650.,6100.,p.y));}
- let world=vec3f(p,elevation);
- return Ridge(project(world,false),world);
+ let lift=groundLift(p);
+ let world=vec3f(p,elevation+lift);
+ return Ridge(project(world,false),world,lift);
 }
 @fragment fn rock(r:Ridge)->@location(0) vec4f{
  let normal=normalize(cross(dpdx(r.world),dpdy(r.world)));
  let light=dot(normal*sign(normal.z),normalize(vec3f(-.65,.5,.85)));
- let z=r.world.z;
+ let z=r.world.z-r.lift;
+ let crest=vec3f(.045,.25,.33)*smoothstep(6.,24.,r.lift);
  if(r.world.y>=${tourStart}.){discard;}
  if(z<1.){discard;}
  var c=mix(vec3f(.13,.42,.22),vec3f(.56,.67,.25),smoothstep(10.,88.,z));
@@ -142,6 +145,6 @@ struct Ridge{
  }
  var surface=c*(.52+.17*floor(clamp(light,0.,1.)*4.));
  if(r.world.y>5650.){surface=mix(surface,expeditionRock(r.world.xy,z,light),smoothstep(5650.,6100.,r.world.y));}
- return vec4f(surface,1.);
+ return vec4f(surface+crest,1.);
 }
 `;

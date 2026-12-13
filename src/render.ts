@@ -41,10 +41,17 @@ export async function createScene(
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const surge = device.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
   const uniforms = (pipeline: GPURenderPipeline) =>
     device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: frame } }, {
+      entries: [{ binding: 3, resource: { buffer: surge } }, {
+        binding: 0,
+        resource: { buffer: frame },
+      }, {
         binding: 1,
         resource: { buffer: camera },
       }],
@@ -406,10 +413,10 @@ export async function createScene(
       const age = feel.loop - g.loopTime;
       const fade = Math.min(1, g.loopTime * 5);
       const radius = feel.loopRadius;
-      for (let j = 0; j < 80; j++) {
-        const a = j * Math.PI / 40 + age * .9;
+      for (let j = 0; j < 112; j++) {
+        const a = j * Math.PI / 56 + age * .9;
         set(g.x, g.y, 1, 1, a);
-        box(tint(0x28ebff, fade * .17), 5, radius * .04, radius, 0);
+        box(tint(0x28ebff, fade * .17), 5, radius * .029, radius, 0);
         box(
           tint(j % 10 < 2 ? white : 0x61ffff, fade * .76),
           j % 10 === 0 ? 4 : 1.6,
@@ -417,11 +424,6 @@ export async function createScene(
           radius,
           0,
         );
-        if (age < .36) {
-          const f = age / .36;
-          const reach = radius * (1 - (1 - f) ** 3);
-          box(tint(0xcaffff, (1 - f) * .88), 6 - 4 * f, reach * .04, reach, 0);
-        }
       }
     }
     for (const c of g.crashes) {
@@ -567,6 +569,16 @@ export async function createScene(
       0,
       new Float32Array([g.eyeX - offset, offset, zoom, 0]),
     );
+    device.queue.writeBuffer(
+      surge,
+      0,
+      new Float32Array([
+        g.x,
+        g.distance - g.y,
+        progress,
+        g.loopTime ? feel.loopRadius : 0,
+      ]),
+    );
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       depthStencilAttachment: {
@@ -583,7 +595,7 @@ export async function createScene(
     });
     pass.setPipeline(sea);
     pass.setBindGroup(0, group);
-    pass.draw(3);
+    pass.draw(g.loopTime ? 96 * 144 * 6 : 3);
     if (g.distance > 3300 && g.distance < tourStart + 1100) {
       pass.setPipeline(mountains);
       pass.setBindGroup(0, terrain);

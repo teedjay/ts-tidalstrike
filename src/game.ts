@@ -20,7 +20,7 @@ export const feel = {
   missile: 1.35,
   intro: 1.65,
   loop: 1.15,
-  loopRadius: 175,
+  loopRadius: 250,
   loopCooldown: 2.6,
 };
 export type Point = { x: number; y: number };

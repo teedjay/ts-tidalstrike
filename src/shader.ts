@@ -6,8 +6,41 @@ import { cityShader } from "./city.ts";
 export const shader = `
 @group(0) @binding(0) var<uniform> frame:vec4f;
 @group(0) @binding(1) var<uniform> camera:vec4f;
-@vertex fn fullscreen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
- return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);
+@group(0) @binding(3) var<uniform> surge:vec4f;
+// Center in map coordinates, normalized loop time and gameplay radius.
+fn groundLift(p:vec2f)->f32{
+ if(surge.w==0.){return 0.;}
+ let r=distance(p,surge.xy);
+ if(r>surge.w+30.){return 0.;}
+ let front=surge.z*(surge.w+260.)-10.;
+ let offsets=vec3f(front-r)-vec3f(0.,105.,210.);
+ let peaks=1.-smoothstep(vec3f(0.),vec3f(52.),abs(offsets));
+ let ease=smoothstep(0.,.08,surge.z)*(1.-smoothstep(.85,1.,surge.z));
+ let height=dot(peaks,vec3f(26.,21.,17.))*ease*(1.-smoothstep(surge.w-10.,surge.w+30.,r));
+ // The steeper city camera already amplifies vertical displacement.
+ return height*mix(1.,.65,smoothstep(${tourStart}.-120.,${tourStart}.+120.,p.y));
+}
+struct Ground{
+ @builtin(position) pos:vec4f,
+ @location(0) world:vec3f,
+ @location(1) slope:f32
+}
+@vertex fn fullscreen(@builtin(vertex_index) i:u32)->Ground{
+ // Keep the original single triangle outside of loops.
+ if(surge.w==0.){
+ let clip=vec2f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.);
+ let map=vec2f(camera.y+300.,frame.x-450.)+clip*vec2f(300.,450.)/camera.z;
+ return Ground(vec4f(clip,0.,1.),vec3f(map,0.),0.);
+ }
+ let cell=i/6u;
+ let corner=array<vec2f,6>(vec2f(0,0),vec2f(1,0),vec2f(0,1),vec2f(0,1),vec2f(1,0),vec2f(1,1))[i%6u];
+ let p=vec2f(camera.y-84.,frame.x-1026.)+8.*(vec2f(f32(cell%96u),f32(cell/96u))+corner);
+ let world=vec3f(p,groundLift(p));
+ // Central differences in the sunlight direction keep the lighting smooth
+ // across neighboring triangles even while the camera moves.
+ let sun=vec2f(4.,5.);
+ let slope=(groundLift(p-sun)-groundLift(p+sun))*.078;
+ return Ground(project(world,false),world,slope);
 }
 fn hash(p:vec2f)->f32{
  var v=fract(p.xyx*vec3f(.1031,.103,.0973));
@@ -23,11 +56,12 @@ fn ripples(p:vec2f,t:f32)->vec3f{
  let crest=sin(p.y*.59+4.*n+t*2.);
  return vec3f(.76,.95,1.)*(.07*n+.04*crest+.19*smoothstep(.72,.96,n)*smoothstep(.6,1.,crest));
 }
-@fragment fn ocean(@builtin(position) pos:vec4f)->@location(0) vec4f{
- let uv=(pos.xy/frame.zw-.5)/camera.z+.5;
- let p=vec2f(uv.x*600.+camera.y,frame.x-uv.y*900.);
+@fragment fn ocean(g:Ground)->@location(0) vec4f{
+ let p=g.world.xy;
+ let uv=(g.pos.xy/frame.zw-.5)/camera.z+.5;
+ let lighting=vec3f(.23*g.slope)+vec3f(.045,.25,.33)*smoothstep(6.,24.,g.world.z);
  let t=frame.y;
- if(p.y>=${tourStart}.){return vec4f(metro(p),1.);}
+ if(p.y>=${tourStart}.){return vec4f(metro(p)+lighting,1.);}
  let n=noise(p*.018);let m=noise(p*.065);let h=noise(p*.23);
  var d=2170.-p.y+65.*sin(p.x*.014);
  for(var i=0;i<4;i++){
@@ -55,7 +89,7 @@ fn ripples(p:vec2f,t:f32)->vec3f{
  if(p.y>2180.&&p.y<6100.){c=neighborhood(p,c,t);}
  if(p.y>5650.){c=mix(c,distantLand(p),smoothstep(5650.,6100.,p.y));}
  }
- return vec4f(c*(1.-.45*dot(uv-.5,uv-.5)),1.);
+ return vec4f(c*(1.-.45*dot(uv-.5,uv-.5))+lighting,1.);
 }
 struct Out{@builtin(position) pos:vec4f,@location(0) color:vec4f}
 @vertex fn model(@location(0) p:vec2f,@location(1) color:vec4f)->Out{
@@ -79,6 +113,7 @@ ${tourShader}
  world.z=0.;
  color=vec4f(.04,.07,.17,.37);
  }
+ world.z+=groundLift(base.xy);
  return Out(project(world,false),color);
 }
 ${terrainShader}

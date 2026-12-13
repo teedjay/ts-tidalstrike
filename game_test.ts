@@ -628,7 +628,7 @@ Deno.test("Loop dissolves every shot and burns enemies entering its radius once"
   g.y = 500;
   const gun = g.enemies.find((e) => e.kind === "gun")!;
   const scout = g.enemies.find((e) => e.kind === "scout")!;
-  const far = { ...gun, x: g.x + 260, y: g.y, delay: .05 };
+  const far = { ...gun, x: g.x + feel.loopRadius + 10, y: g.y, delay: .05 };
   g.enemies = [
     { ...gun, x: g.x, y: g.y - feel.loopRadius },
     { ...scout, x: g.x + 80, y: g.y },

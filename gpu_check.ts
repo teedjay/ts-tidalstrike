@@ -128,6 +128,24 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
         draw(scene);
       }
     }
+    // Equal camera zoom, fixed clock, hidden ship. Only the traveling wave
+    // should change the surface well inside the outer ring.
+    for (const d of [200, 3800, 5400, 13200]) {
+      Object.assign(game, new Game(d), { hp: 0, y: 450, time: 3, enemies: [] });
+      game.loopTime = feel.loop * .75;
+      const early = await capture(300);
+      game.loopTime = feel.loop * .25;
+      const late = await capture(300);
+      let changed = 0;
+      for (let i = 0; i < early.length; i++) {
+        const r = Math.hypot(
+          i % width - width / 2,
+          Math.floor(i / width) - height / 2,
+        );
+        if (r > 35 && r < 105 && early[i] !== late[i]) changed++;
+      }
+      if (changed < 2500) throw Error("Ground wave missing at " + d);
+    }
     // Hold the camera fixed and sample a small patch away from the shore.
     for (
       const [x, y] of [

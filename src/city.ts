@@ -178,6 +178,7 @@ fn cube(idx:u32)->vec3f{
  world+=vec3f(.43,-.32,0.)*world.z;
  world.z=0.;
  }
+ if(material<10. || material>=17.){world.z+=groundLift(base.xy);}
  return Surface(project(world,material>=10. && material<17. && idx<30u),local,select(face,5u,idx>=30u),u32(material),elevation);
 }
 @fragment fn facade(s:Surface)->@location(0) vec4f{
