@@ -1,0 +1,17 @@
+# Finder metadata and custom folder icons
+.DS_Store
+.AppleDouble/
+.LSOverride
+Icon[]
+
+# AppleDouble resource forks
+._*
+
+# macOS volume metadata and temporary files
+.DocumentRevisions-V100/
+.Spotlight-V100/
+.TemporaryItems/
+.Trashes/
+.fseventsd/
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
