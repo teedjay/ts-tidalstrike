@@ -6,7 +6,12 @@ export const secondaryNames = ["MISSILE", "BOMB", "ROBOT"];
 const guns = ["bullet", "seeker", "laser", "beam"] as const;
 export const robotLimit = 6;
 type Prize = "medal" | "power" | "primary" | "secondary" | "robot";
-export type Pickup = Point & { kind: Prize; age: number; recovery?: number };
+export type Pickup = Point & {
+  kind: Prize;
+  age: number;
+  recovery?: number;
+  target?: Point;
+};
 export function enemySize(e: Enemy) {
   return e.lane
     ? stats[e.lane.kind].radius
@@ -107,11 +112,31 @@ export class Loadout {
         });
       }
     }
-    for (const [i, p] of missing.entries()) {
-      const a = i * 2.4, r = 48 + Math.sqrt(i) * 25;
-      p.x = Math.max(-115, Math.min(715, g.x + Math.cos(a) * r));
-      p.y = Math.max(75, Math.min(820, g.y + Math.sin(a) * r));
+    // Pick distinct destinations in the viewport, even for a corner death.
+    const targets: Point[] = [];
+    for (let x = g.cameraX + 48; x <= g.cameraX + 552; x += 72) {
+      for (let y = 85; y <= 820; y += 72) {
+        const distance = Math.hypot(x - g.x, y - g.y);
+        if (distance >= 190 && distance <= 420) targets.push({ x, y });
+      }
+    }
+    for (const p of missing) {
+      const [target] = targets.splice(
+        Math.floor(Math.random() * targets.length),
+        1,
+      );
+      p.target = target;
+      p.x += .32 * (target.x - g.x);
+      p.y += .32 * (target.y - g.y);
       this.drops.push(p);
+    }
+  }
+  driftRecovery(dt: number) {
+    const step = 1 - Math.exp(-dt * .26);
+    for (const p of this.drops) {
+      if (!p.target) continue;
+      p.x += (p.target.x - p.x) * step;
+      p.y += (p.target.y - p.y) * step;
     }
   }
   private collect(g: Game, p: Pickup) {
@@ -158,6 +183,7 @@ export class Loadout {
     g.sound(p.kind === "medal" ? "medal" : "upgrade");
   }
   update(g: Game, dt: number) {
+    this.driftRecovery(dt);
     this.drops = this.drops.filter((p) => {
       p.age += dt;
       const dx = g.x - p.x, dy = g.y - p.y, r = Math.hypot(dx, dy);
@@ -166,8 +192,9 @@ export class Loadout {
         this.collect(g, p);
         return false;
       }
-      if (p.recovery || r < 85) {
-        const travel = Math.min(r, dt * (p.recovery ? 740 : 490));
+      if (p.recovery) return true;
+      if (r < 85) {
+        const travel = Math.min(r, dt * 490);
         p.x += dx / r * travel;
         p.y += dy / r * travel;
       } else {

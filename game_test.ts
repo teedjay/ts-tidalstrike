@@ -793,6 +793,14 @@ Deno.test("Three lives preserve the best loadout after two deaths, then end the 
     throw Error("Previous strength lost");
   }
   run(g, feel.countdown + .8);
+  if (g.waiting || g.gear.drops.length !== 13 || g.gear.power !== 1) {
+    throw Error("Automatic recovery");
+  }
+  for (const p of g.gear.drops) {
+    g.x = p.x;
+    g.y = p.y;
+    g.gear.update(g, 1 / 120);
+  }
   if (
     g.waiting || g.gear.primary !== 3 || g.gear.secondary !== 2 ||
     Number(g.gear.power) !== 5 || g.gear.robots !== 4 ||
@@ -842,6 +850,10 @@ Deno.test("A full fleet upgrades to a diagonal tsunami then returns to missiles"
   run(g, .02, "KeyM");
   g.gear.scatter(g);
   run(g, 1);
+  const robot = g.gear.drops.find((p) => p.kind === "robot")!;
+  g.x = robot.x;
+  g.y = robot.y;
+  run(g, 1 / 120);
   if (g.gear.robots !== 1 || Number(g.gear.secondary) !== 0) {
     throw Error("Spent deployment recovered twice");
   }
@@ -855,6 +867,7 @@ Deno.test("A full fleet upgrades to a diagonal tsunami then returns to missiles"
     throw Error("Missing tsunami upgrade");
   }
   g.x = 560;
+  g.y = 700;
   const left = g.cameraX;
   const gun = new Game().enemies.find((e) => e.kind === "gun")!;
   g.enemies = [[45, 760], [300, 430], [560, 40], [800, 400], [150, -500]].map((
@@ -982,4 +995,39 @@ Deno.test("Death scatters burning ship parts during the countdown", () => {
   ) throw Error("Missing burning debris");
   run(g, 2.5);
   if (g.effects.particles.length) throw Error("Lingering debris");
+});
+
+Deno.test("Recovery spreads during countdown and play, including at screen corners", () => {
+  for (const x of [-120, 300, 720]) {
+    for (const y of [50, 450, 855]) {
+      const g = new Game();
+      Object.assign(g, { time: 2, x, y, hp: 1, enemies: [] });
+      Object.assign(g.gear, {
+        primary: 3,
+        secondary: 2,
+        power: 5,
+        robots: robotLimit,
+      });
+      g.shots.push({ kind: "red", x, y, vx: 0, vy: 0, life: 1 });
+      run(g, 1 / 120);
+      const distances = () =>
+        g.gear.drops.map((p) => Math.hypot(p.x - x, p.y - y));
+      const start = distances();
+      run(g, 2);
+      const countdown = distances();
+      g.resumeLife();
+      run(g, 2);
+      if (
+        g.gear.drops.length !== 15 ||
+        distances().some((r, i) =>
+          r <= countdown[i] || countdown[i] <= start[i] || r < 140
+        )
+      ) throw Error("Recovery drift");
+      if (
+        g.gear.drops.some((p) =>
+          p.x < g.cameraX || p.x > g.cameraX + 600 || p.y < 50 || p.y > 855
+        )
+      ) throw Error("Unreachable pickup");
+    }
+  }
 });

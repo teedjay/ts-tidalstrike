@@ -340,6 +340,7 @@ export class Game {
   step(dt: number, keys: Set<string>) {
     if (this.deathTime >= 0) {
       this.deathTime += dt;
+      if (this.waiting) this.gear.driftRecovery(dt);
       this.effects.step(dt, 0);
       if (this.waiting && this.deathTime >= feel.countdown) this.resumeLife();
       return;
