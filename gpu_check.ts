@@ -1,3 +1,5 @@
+import { pipelines } from "./src/shader.ts";
+import { cloudCount, snowCount } from "./src/weather.ts";
 import { cityStarts } from "./src/tour.ts";
 import { createScene } from "./src/render.ts";
 import { feel, Game } from "./src/game.ts";
@@ -27,9 +29,12 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       size: width * height * 4,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     });
-    const capture = async (x: number) => {
+    const capture = (x: number) => {
       game.x = x;
       draw(game);
+      return readFrame();
+    };
+    const readFrame = async () => {
       const encoder = device.createCommandEncoder();
       encoder.copyTextureToBuffer({ texture: target }, {
         buffer: pixels,
@@ -255,6 +260,84 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       if (moved < 500 || quiet > 100) {
         throw Error("Incorrect tsunami front " + [x, y, moved, quiet]);
       }
+    }
+    // Isolate the weather over a transparent surface to measure parallax
+    // independently of moving terrain, landmarks and water.
+    const sky = (await pipelines(device, format))[7];
+    const uniform = () =>
+      device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.UNIFORM,
+      });
+    const skyFrame = uniform(), camera = uniform();
+    const bindings = device.createBindGroup({
+      layout: sky.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: skyFrame } }, {
+        binding: 1,
+        resource: { buffer: camera },
+      }],
+    });
+    const weather = (distance: number, pan: number, layer: number) => {
+      device.queue.writeBuffer(
+        skyFrame,
+        0,
+        new Float32Array([distance, 3, width, height]),
+      );
+      device.queue.writeBuffer(camera, 0, new Float32Array([300, pan, 1, 0]));
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view: target.createView(),
+          loadOp: "clear",
+          storeOp: "store",
+        }],
+        depthStencilAttachment: {
+          view: skyDepth,
+          depthClearValue: 1,
+          depthLoadOp: "clear",
+          depthStoreOp: "discard",
+        },
+      });
+      pass.setPipeline(sky);
+      pass.setBindGroup(0, bindings);
+      pass.draw(
+        6,
+        layer === 2 ? snowCount : cloudCount / 2,
+        0,
+        layer * cloudCount / 2,
+      );
+      pass.end();
+      device.queue.submit([encoder.finish()]);
+      return readFrame();
+    };
+    const skyDepth = device.createTexture({
+      size: [width, height],
+      format: "depth24plus",
+      usage: GPUTextureUsage.RENDER_ATTACHMENT,
+    }).createView();
+    for (const [layer, rate] of [1.19, 1.63].entries()) {
+      const a = await weather(1050, 0, layer),
+        b = await weather(1050, 100, layer);
+      const errorAt = (shift: number) => {
+        let total = 0;
+        for (let i = 0; i < a.length; i++) {
+          if (i % width < width - 110) {
+            total += Math.abs((a[i + shift] >>> 24) - (b[i] >>> 24));
+          }
+        }
+        return total;
+      };
+      if (
+        errorAt(Math.round(rate * width / 6)) >=
+          errorAt(Math.round(width / 6)) || a.some((p) => (p >>> 24) > 220)
+      ) throw Error("Cloud motion or opacity " + layer);
+    }
+    for (const d of [2900, 8950, 10700, 13500]) {
+      const flakes = await weather(d, 0, 2);
+      if (
+        (flakes.filter((p) => p >>> 24).length > 200) !==
+          (d === 8950 || d === 10700)
+      ) throw Error("Snow coverage " + d);
     }
     const error = await device.popErrorScope();
     if (error) throw Error(error.message);

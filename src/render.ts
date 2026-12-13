@@ -1,3 +1,4 @@
+import { cloudCount, snowCount } from "./weather.ts";
 import { createTsunami } from "./tsunami.ts";
 import { arcadeText } from "./arcade.ts";
 import { robotPose } from "./loadout.ts";
@@ -31,7 +32,7 @@ export async function createScene(
   canvas: { width: number; height: number },
   target: () => GPUTexture,
 ) {
-  const [sea, models, city, mountains, fighter, wave, monument] =
+  const [sea, models, city, mountains, fighter, wave, monument, sky] =
     await pipelines(
       device,
       format,
@@ -47,6 +48,13 @@ export async function createScene(
   const surge = device.createBuffer({
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const skyGroup = device.createBindGroup({
+    layout: sky.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: frame } }, {
+      binding: 1,
+      resource: { buffer: camera },
+    }],
   });
   const tsunami = await createTsunami(device, format, canvas, surge);
   const uniforms = (pipeline: GPURenderPipeline) =>
@@ -737,6 +745,10 @@ export async function createScene(
       pass.setVertexBuffer(0, waveBuffer);
       pass.draw(72, waveParts.length / 12);
     }
+    pass.setPipeline(sky);
+    pass.setBindGroup(0, skyGroup);
+    const snow = g.distance > 7650 && g.distance < tourStart + 1050;
+    pass.draw(6, cloudCount + (snow ? snowCount : 0));
     pass.setPipeline(models);
     pass.setVertexBuffer(0, buffer);
     pass.draw(index / 3 - surfaceCount, 1, surfaceCount);

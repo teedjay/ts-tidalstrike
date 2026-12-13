@@ -1,3 +1,4 @@
+import { weatherShader } from "./weather.ts";
 import { tourShader, tourStart } from "./tour.ts";
 import { waveShader } from "./wave_models.ts";
 import { fighterShader } from "./fighter.ts";
@@ -124,6 +125,7 @@ ${tourShader}
 ${terrainShader}
 ${fighterShader}
 ${waveShader}
+${weatherShader}
 `;
 export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
   const module = device.createShaderModule({ code: shader });
@@ -140,6 +142,7 @@ export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
       "fighter",
       "wave",
       "monument",
+      "sky",
     ].map((
       entryPoint,
       i,
@@ -148,8 +151,8 @@ export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
         layout: "auto",
         depthStencil: {
           format: "depth24plus",
-          depthWriteEnabled: i >= 2,
-          depthCompare: i >= 2 ? "less" : "always",
+          depthWriteEnabled: i >= 2 && entryPoint !== "sky",
+          depthCompare: i >= 2 && entryPoint !== "sky" ? "less" : "always",
         },
         vertex: {
           module,
@@ -188,8 +191,16 @@ export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
         },
         fragment: {
           module,
-          entryPoint:
-            ["ocean", "paint", "facade", "rock", "paint", "paint", "paint"][i],
+          entryPoint: [
+            "ocean",
+            "paint",
+            "facade",
+            "rock",
+            "paint",
+            "paint",
+            "paint",
+            "mist",
+          ][i],
           targets: [{
             format,
             blend: i
