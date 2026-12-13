@@ -24,6 +24,7 @@ export function meters(g: Game) {
     primary: primaryNames[g.gear.primary],
     secondary: g.gear.secondaryName,
     power: g.gear.power,
+    powerMeter: g.gear.powerMeter,
     robots: g.gear.robots,
     reload: 1 - Math.max(0, g.missile) / g.missileDuration,
     loop: 1 - g.loopCooldown / feel.loopCooldown,
@@ -33,6 +34,12 @@ export function createOsd() {
   const panel = document.querySelector<HTMLElement>("#osd")!;
   const slots = Array.from(panel.querySelectorAll<HTMLElement>(".slot"));
   const bars = slots.map((slot) => slot.querySelector("i")!);
+  for (const index of [0, 1, 3]) {
+    for (let i = 0; i < 5; i++) {
+      const cell = bars[index].appendChild(document.createElement("span"));
+      cell.style.setProperty("--offset", i * 100 + "%");
+    }
+  }
   const bots = Array.from(
     { length: robotLimit },
     () => bars[2].appendChild(document.createElement("span")),
@@ -66,19 +73,19 @@ export function createOsd() {
       icon(slots[i].querySelector("em")!, m[key]);
       if (prev && (i === 0 || m.secondary !== "MISSILE")) flash(i);
     }
-    if (m.power !== prev?.power) {
-      bars[0].style.setProperty("--fill", m.power * 20 + "%");
-      if (prev) flash(0);
+    if (m.powerMeter !== prev?.powerMeter) {
+      bars[0].style.setProperty("--fill", m.powerMeter * 100 + "%");
+      if (prev && m.power !== prev.power) flash(0);
     }
     if (m.robots !== prev?.robots) {
       bots.forEach((bot, i) => bot.classList.toggle("lit", i < m.robots));
       if (prev) flash(2);
     }
     if (m.reload !== prev?.reload) {
-      bars[1].style.setProperty("--fill", m.reload * 100 + "%");
+      bars[1].style.setProperty("--fill", m.reload * 500 + "%");
     }
     if (m.loop !== prev?.loop) {
-      bars[3].style.setProperty("--fill", m.loop * 100 + "%");
+      bars[3].style.setProperty("--fill", m.loop * 500 + "%");
       slots[3].classList.toggle("charged", m.loop === 1);
     }
     prev = m;

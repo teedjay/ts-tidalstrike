@@ -671,6 +671,7 @@ Deno.test("Loop dissolves every shot and burns enemies entering its radius once"
 
 import {
   guide,
+  powerDuration,
   recoveryLifetime,
   recoveryOpacity,
   robotLimit,
@@ -1150,5 +1151,35 @@ Deno.test("Recovery fans out at varied speeds, flashes and expires only during p
   run(g, 1);
   if (g.gear.drops.some((p) => p.recovery)) {
     throw Error("Expired pickups remained");
+  }
+});
+
+Deno.test("Power drains during play, refreshes on upgrades and stops at basic bullets", () => {
+  const g = new Game(6000);
+  g.enemies = [];
+  g.y = 500;
+  g.time = 2;
+  const take = (kind: "medal" | "primary" | "power") => {
+    g.gear.drops.push({ kind, x: g.x, y: g.y, age: 0 });
+    run(g, 1 / 120);
+  };
+  take("primary");
+  run(g, powerDuration / 2);
+  if (Math.abs(meters(g).powerMeter - .5) > .001) {
+    throw Error("Meter not draining");
+  }
+  take("power");
+  if (meters(g).powerMeter !== 2) throw Error("Pickup did not refill");
+  run(g, powerDuration * .75);
+  take("medal");
+  run(g, powerDuration * .25);
+  if (meters(g).power !== 1) throw Error("Medal prevented decay");
+  run(g, powerDuration);
+  if (g.gear.primary !== 0 || meters(g).power !== 5) {
+    throw Error("No timed downgrade");
+  }
+  run(g, powerDuration * 5);
+  if (meters(g).powerMeter !== 1 || g.hp !== 5) {
+    throw Error("Basic power floor");
   }
 });

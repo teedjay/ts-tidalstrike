@@ -63,10 +63,15 @@ export function guide(g: Game, s: Shot) {
 function initial() {
   return { primary: 0, secondary: 0, power: 1, robots: 0 };
 }
+export const powerDuration = 12;
 export class Loadout {
   primary = 0;
   secondary = 0;
   power = 1;
+  private elapsed = 0;
+  get powerMeter() {
+    return this.power - this.elapsed / powerDuration;
+  }
   robots = 0;
   best = initial();
   drops: Pickup[] = [];
@@ -123,6 +128,7 @@ export class Loadout {
     this.messageUntil = 0;
     this.drops = this.drops.filter((p) => !p.recovery);
     Object.assign(this, initial());
+    this.elapsed = 0;
     this.upgrades = [];
     // Each token carries an absolute checkpoint, so collection order cannot
     // downgrade a weapon or duplicate levels across consecutive deaths.
@@ -186,6 +192,7 @@ export class Loadout {
     const score = g.score;
     if (p.kind === "medal") g.score += 250;
     else {
+      this.elapsed = 0;
       const key = p.kind === "robot" ? "robots" : p.kind;
       const cap = {
         primary: 3,
@@ -228,6 +235,13 @@ export class Loadout {
     g.sound(p.kind === "medal" ? "medal" : "upgrade");
   }
   update(g: Game, dt: number) {
+    if (this.power > 1 || this.primary || this.secondary) {
+      this.elapsed += dt;
+      if (this.elapsed >= powerDuration) {
+        this.elapsed -= powerDuration;
+        this.losePower(g);
+      }
+    } else this.elapsed = 0;
     this.driftRecovery(dt);
     this.drops = this.drops.filter((p) => {
       p.age += dt;
