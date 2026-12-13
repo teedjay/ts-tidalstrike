@@ -26,10 +26,9 @@ jobs:
         with:
           deno-version: 2.9.8
 
-      - name: Check, test and build
+      - name: Verify, test and build
         run: |
-          deno task check
-          deno task test
+          deno task verify
           deno task build
 
       - name: Check out the site
