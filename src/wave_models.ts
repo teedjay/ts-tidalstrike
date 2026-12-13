@@ -72,30 +72,97 @@ function debris(data: number[], c: Crash) {
       -9,
     );
   }
-  // Split blackened hull, broken wings or pontoons and exposed hot seams.
-  for (const k of [-1, 1]) {
+  // Orient the remaining landmarks of each silhouette along its final heading.
+  const remnant = (
+    u: number,
+    v: number,
+    w: number,
+    d: number,
+    a: number,
+    color: number,
+    z: number,
+  ) => {
     piece(
-      k * 12 * Math.sin(h),
-      k * 12 * Math.cos(h),
-      width * .71,
-      29 * c.size,
-      h + k * .21,
-      k * .25,
-      slate,
-      4,
+      u * Math.cos(h) - v * Math.sin(h),
+      -u * Math.sin(h) - v * Math.cos(h),
+      w,
+      d,
+      h + a,
+      .15,
+      color,
+      z,
     );
-    piece(
-      k * 20 * Math.cos(h),
-      -k * 20 * Math.sin(h),
-      water ? 10 : 31,
-      water ? 49 : 11,
-      h + k * .45,
-      .35,
-      ink,
-      6,
-    );
+  };
+  const sides = [-1, 1];
+  if (c.kind === "balloon") {
+    // Collapsed cloth with alternating scorched panels, ropes and basket.
+    for (let i = -4; i <= 4; i++) {
+      const len = 48 - i * i * 2;
+      remnant(
+        i * 6,
+        6 + 4 * Math.sin(i * 2),
+        8,
+        len,
+        i * .08,
+        i % 2 ? ink : c.lane?.slot === 1 ? violet : red,
+        4 + Math.cos(i),
+      );
+    }
+    for (const k of sides) remnant(6 * k, -18, 2, 26, -k * .27, slate, 8);
+    remnant(1, -33, 22, 14, .25, ink, 8);
+    remnant(1, -33, 16, 9, .25, 11, 11);
+  } else if (c.kind === "airship") {
+    // Exposed ribs of the airship's broken frame.
+    remnant(0, 0, 21, 78, .07, ink, 5);
+    for (let j = -3; j <= 3; j++) {
+      const width = 52 - 3 * j * j;
+      remnant(3 * Math.sin(j), j * 10, width, 4, j * .06, slate, 8);
+      if (Math.abs(j) === 2) {
+        remnant(-6, j * 10, width * .61, 7, j * .06, red, 10);
+      }
+    }
+    remnant(12, 38, 31, 11, -.4, ink, 7);
+  } else if (c.kind === "gunship" || c.kind === "tandem") {
+    const twin = c.kind === "tandem";
+    remnant(0, 0, 25, twin ? 68 : 47, .1, army, 6);
+    remnant(0, -17, 19, 15, -.13, ink, 9);
+    if (!twin) remnant(-7, 32, 8, 42, .38, slate, 7);
+    for (const v of twin ? [-21, 21] : [0]) {
+      remnant(0, v, 75, 5, v * .021 + .28, slate, 10);
+      remnant(3, v, 5, 46, v * .021 + .55, ink, 11);
+      remnant(0, v, 10, 10, .25, olive, 13);
+    }
+  } else if (water) {
+    for (const k of sides) {
+      remnant(16 * k, 0, 11, 63, k * .16, ink, 6);
+      remnant(16 * k, 14, 8, 22, k * .16, slate, 8);
+    }
+    remnant(0, 5, 38, 20, .18, slate, 9);
+    remnant(3, 8, 22, 11, .18, ink, 12);
+  } else if (c.kind === "harvester") {
+    remnant(0, 0, 30, 39, -.12, slate, 6);
+    for (const k of sides) remnant(k * 18, 2, 10, 27, k * .16, ink, 8);
+    remnant(-4, -24, 65, 12, .18, ink, 8);
+    for (let i = -3; i <= 3; i++) {
+      remnant(i * 9 - 4, -23 + i * 1.6, 4, 14, .17, i % 2 ? 11 : slate, 10);
+    }
+  } else {
+    remnant(0, 0, 15, 51, .13, slate, 6);
+    remnant(-4, 21, 25, 9, .32, ink, 9);
+    for (const k of sides) {
+      remnant(k * 20, 4 * k, 31, 12, k * .46, ink, 8);
+      remnant(
+        k * 27,
+        7 * k,
+        11,
+        8,
+        k * .46,
+        c.kind === "skiPlane" ? slate : red,
+        11,
+      );
+    }
+    remnant(0, -6, 11, 15, .12, ink, 10);
   }
-  piece(0, 0, 17, 36, h, .32, ink, 9);
   for (let i = 0; i < 5; i++) {
     const a = i * 2.4;
     piece(

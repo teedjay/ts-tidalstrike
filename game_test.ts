@@ -524,6 +524,12 @@ Deno.test("Large enemies score once, shed pieces and leave a map-fixed smoking w
     if (flashes.length !== 1 || flashes[0].size < 180) {
       throw Error("Impact missing " + kind);
     }
+    if (kind === "tandem" || kind === "airship") {
+      run(g, .41);
+      if (
+        !g.effects.particles.some((p) => p.kind === "flash" && p.size < 100)
+      ) throw Error("No secondary blast");
+    }
     const d = g.distance - c.y;
     run(g, 2.5);
     if (

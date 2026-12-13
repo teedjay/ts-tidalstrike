@@ -86,6 +86,26 @@ export function advanceCrashes(g: Game, dt: number, scroll: number) {
       g.sound(232, 27, .4);
     }
     const wreck = t === 1;
+    // Stagger the two ends of the largest hulls after the main flash.
+    if (c.size > 1) {
+      for (const k of [-1, 1]) {
+        const when = c.duration + (k < 0 ? .24 : .43);
+        if (before >= when || c.age < when) {
+          continue;
+        }
+        const x = c.x + 36 * k * Math.sin(c.heading);
+        const y = c.y + 36 * k * Math.cos(c.heading);
+        g.effects.emit("flash", x, y, 0, 0, .23, 88);
+        for (let i = 0; i < 12; i++) {
+          const vx = 135 * Math.cos(i * 2.4), vy = 135 * Math.sin(i * 2.4);
+          g.effects.emit("spark", x, y, vx * 2, vy * 2, .45, 4);
+          if (i % 2 === 0) {
+            g.effects.emit("fire", x, y, vx, vy, .32, 26);
+          }
+        }
+        g.sound(135, 32, .28);
+      }
+    }
     const rate = wreck ? 6 : 26;
     if (Math.floor(before * rate) === Math.floor(c.age * rate)) {
       continue;
