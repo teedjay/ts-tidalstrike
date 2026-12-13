@@ -63,7 +63,7 @@ export function guide(g: Game, s: Shot) {
 function initial() {
   return { primary: 0, secondary: 0, power: 1, robots: 0 };
 }
-export const powerDuration = 12;
+export const powerDuration = 6;
 export class Loadout {
   primary = 0;
   secondary = 0;
