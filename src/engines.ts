@@ -1,6 +1,7 @@
 import type { Enemy, Game } from "./game.ts";
 
 const families = {
+  drone: "rotor",
   scout: "rotor",
   wasp: "rotor",
   tandem: "heavy",
@@ -88,6 +89,8 @@ export function engineMix(g: Game, volume = defaultEnemyVolume) {
       ? 1 + .23 * Math.tanh((g.y - e.y) / 150)
       : e.kind === "airship"
       ? .65
+      : e.kind === "drone"
+      ? 1.65
       : e.kind === "bike"
       ? 1.34
       : e.kind === "tandem"

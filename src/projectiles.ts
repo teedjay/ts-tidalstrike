@@ -38,6 +38,7 @@ export function projectile(e: Enemy, offset: number): Round {
     case "tank":
     case "balloon":
       return "ember";
+    case "drone":
     case "jet":
     case "wasp":
       return "comet";

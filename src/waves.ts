@@ -1,3 +1,4 @@
+import { dronePose } from "./drone.ts";
 import { cityLength, cityStarts, tourStart } from "./tour.ts";
 import {
   type Helicopter,
@@ -19,9 +20,11 @@ type FixedRoute =
   | "cutter";
 export type Lane =
   | { kind: FixedRoute; x: number; entry: number; slot: number }
+  | { kind: "drone"; entry: number; slot: number }
   | Helicopter;
 export type WaveKind = Lane["kind"];
 export const stats = {
+  drone: { hp: 18, radius: 27 },
   scout: { hp: 2, radius: 17 },
   wasp: { hp: 3, radius: 19 },
   gunship: { hp: 13, radius: 31 },
@@ -139,6 +142,17 @@ export function waves() {
       }
     }
   }
+  const drones = [
+    930,
+    2220,
+    3290,
+    5450,
+    7110,
+    9110,
+    10920,
+    ...cityStarts.map((start) => start + 460),
+  ];
+  drones.forEach((entry, slot) => lanes.push({ kind: "drone", entry, slot }));
   return lanes.concat(helicopterWaves());
 }
 // Pose shared by the driver animation and the cartoon projectile.
@@ -158,6 +172,7 @@ export function maneuver(lane: Lane, distance: number, scroll: number) {
   if ("pattern" in lane) {
     return { ...helicopterPosition(lane, t), heading: 0, roll: 0 };
   }
+  if (lane.kind === "drone") return dronePose(t, slot);
   const speed = stats[lane.kind].speed;
   let x = lane.x, y = t * speed, heading = 0, roll = 0;
   if (kind === "jet" && entry >= tourStart) {

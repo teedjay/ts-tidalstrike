@@ -262,6 +262,32 @@ export function waveModels(g: Game) {
       for (const side of sides) part(side * 10, -2, 14, 5, 14, 6, color);
     };
     switch (e.lane.kind) {
+      case "drone": {
+        // Four counter-rotating pods, striped arms and a pulsing central eye.
+        const lift = 3 + 1.4 * Math.sin(g.time * 5);
+        const eye = Math.sin(g.time * 12) > .2 ? white : cyan;
+        for (const side of sides) {
+          for (const end of sides) {
+            const x = side * 23, y = end * 18;
+            part(x * .55, y * .55, lift, 23, 7, 6, ink, side * end * .66);
+            part(x * .55, y * .55, lift + 3, 18, 4, 3, gold, side * end * .66);
+            part(x, y, lift + 3, 18, 16, 7, ink);
+            part(x, y, lift + 7, 14, 12, 3, violet);
+            const spin = side * end * g.time * 26;
+            part(x, y, lift + 10, 25, 4, 2, slate, spin);
+            part(x, y, lift + 10, 4, 25, 2, white, spin);
+            part(x, y, lift + 12, 6, 6, 3, cyan);
+          }
+        }
+        part(0, 0, lift + 3, 31, 25, 13, ink);
+        part(0, 0, lift + 10, 26, 21, 6, violet);
+        part(0, 0, lift + 14, 20, 14, 4, ink);
+        part(0, 0, lift + 17, 14, 8, 3, eye);
+        part(0, 0, lift + 19, 5, 6, 2, white);
+        part(0, -14, lift + 4, 10, 9, 7, ink);
+        part(0, -18, lift + 7, 8, 4, 4, red);
+        break;
+      }
       case "scout":
       case "wasp":
       case "gunship":

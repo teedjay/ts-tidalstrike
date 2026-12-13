@@ -1183,3 +1183,49 @@ Deno.test("Power drains during play, refreshes on upgrades and stops at basic bu
     throw Error("Basic power floor");
   }
 });
+
+import { droneDuration, droneVolley } from "./src/drone.ts";
+Deno.test("Solo drones stop for three distinct sprays in the upper third and retreat", () => {
+  const entries = waves().filter((l) => l.kind === "drone").map((l) => l.entry)
+    .sort((a, b) => a - b);
+  if (
+    !entries.length ||
+    entries.some((d, i) =>
+      i > 0 && d - entries[i - 1] < droneDuration * feel.scroll
+    )
+  ) throw Error("Overlapping drones");
+  const g = new Game(entries[0]);
+  g.enemies = g.enemies.filter((e) =>
+    e.kind === "drone" && e.lane?.entry === entries[0]
+  );
+  g.time = 2;
+  g.y = 700;
+  g.shield = 20;
+  const drone = g.enemies[0];
+  const stops = new Map<number, number>();
+  for (let i = 0; i < Math.ceil(droneDuration * 120); i++) {
+    const { x, y } = drone;
+    run(g, 1 / 120);
+    if (!g.enemies.length) break;
+    if (drone.y > 300 || Math.hypot(drone.x - x, drone.y - y) > 6) {
+      throw Error("Drone path");
+    }
+    if (g.shots.length) {
+      if (x !== drone.x || y !== drone.y || !waveModels(g).length) {
+        throw Error("Moving or invisible at launch");
+      }
+      stops.set(x, (stops.get(x) ?? 0) + g.shots.length);
+      g.shots = [];
+    }
+  }
+  if (g.enemies.length || [...stops.values()].join() !== "20,16,24") {
+    throw Error("Bad drone stops " + [...stops.values()]);
+  }
+  for (const dt of [1 / 30, 1 / 120, .073]) {
+    let count = 0;
+    for (let t = 0; t < droneDuration; t += dt) {
+      count += droneVolley(t, t + dt, 1, 0).length;
+    }
+    if (count !== 60) throw Error("Frame dependent drone volley");
+  }
+});

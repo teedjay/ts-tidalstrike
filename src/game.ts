@@ -1,3 +1,4 @@
+import { updateDrone } from "./drone.ts";
 import type { Cue } from "./audio.ts";
 import { enemySize, guide, Loadout, robotPose } from "./loadout.ts";
 import { projectile, type Round, rounds } from "./projectiles.ts";
@@ -383,6 +384,20 @@ export class Game {
     for (const e of this.enemies) {
       if (e.lane) {
         if (this.distance < e.lane.entry - 140) continue;
+        if (e.lane.kind === "drone") {
+          Object.assign(e, maneuver(e.lane, this.distance, feel.scroll));
+          e.flash -= dt;
+          if (this.time >= feel.intro) {
+            updateDrone(
+              this,
+              e,
+              (previousDistance - e.lane.entry) / feel.scroll,
+              (this.distance - e.lane.entry) / feel.scroll,
+              e.lane.slot,
+            );
+          }
+          continue;
+        }
         if ("pattern" in e.lane) {
           const h = e.lane, t = (this.distance - h.entry) / feel.scroll;
           const pose = helicopterPosition(h, t);

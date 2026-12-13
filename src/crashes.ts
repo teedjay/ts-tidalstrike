@@ -73,6 +73,7 @@ export function crash(
 ): Crash {
   const lightRotor = loop && (e.kind === "scout" || e.kind === "wasp");
   const airborne = lightRotor || [
+    "drone",
     "prop",
     "jet",
     "skiPlane",
