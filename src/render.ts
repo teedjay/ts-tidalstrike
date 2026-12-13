@@ -1,3 +1,4 @@
+import { rounds } from "./projectiles.ts";
 import { residents } from "./residents.ts";
 import { landmarks } from "./landmarks.ts";
 import { cityLength, cityStarts, tourStart } from "./tour.ts";
@@ -187,6 +188,10 @@ export async function createScene(
       }
     }
   }
+  const circle = Array.from(
+    { length: 16 },
+    (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)],
+  ).flat();
   const smokeColors = [
     [0x19182e, 0x625976, 0xb9afbc],
     [0x16151a, 0x312e32, 0x696264],
@@ -473,17 +478,33 @@ export async function createScene(
         puff(0x401f35, 15);
         poly(0x9e4032, -13, -5, -4, -14, 8, -9, 1, -2);
         poly(0xff970d, -12, 7, -1, 0, 6, 1, 2, 4);
-      } else if (s.kind === "shell") {
-        gem(0x88ff3600, 13, 21);
-        box(0x1f152f, 7, 12);
-        box(0xff3b18, 5, 10);
-        box(0xffeb64, 5, 3, 0, -4);
-        gem(white, 2, 6);
-      } else if (s.kind === "red") {
-        gem(0x66ff3400, 15);
-        gem(0xff290f, 9);
-        gem(0xffec63, 6);
-        gem(white, 3);
+      } else if (s.kind !== "laser" && s.kind !== "rocket") {
+        const { radius: r, rim, core, tail } = rounds[s.kind];
+        const pulse = .5 + .5 * Math.sin(s.life * 13);
+        const dir = Math.atan2(s.vx, -s.vy);
+        const disk = (color: number, size: number, behind = 0) => {
+          set(s.x - Math.sin(dir) * behind, s.y + Math.cos(dir) * behind, size);
+          poly(color, ...circle);
+        };
+        for (let j = tail; j > 0; j--) {
+          const f = 1 - j / (tail + 1);
+          disk(tint(rim, .18 + .49 * f), r * (.32 + .58 * f), j * r * 1.08);
+        }
+        disk(tint(rim, .11), r * (2.55 + .45 * pulse));
+        disk(tint(rim, .2), r * (1.95 + .21 * pulse));
+        disk(tint(rim, .45), r * 1.42);
+        if (s.kind === "frost" || s.kind === "plasma") {
+          const f = (s.life * 2) % 1;
+          const a = r * (1.15 + f * .94);
+          for (let j = 0; j < 20; j++) {
+            set(s.x, s.y, 1, 1, j * Math.PI / 10);
+            box(tint(core, .82 * (1 - f)), .86, a * .165, a, 0);
+          }
+        }
+        disk(0x451644, r + 1);
+        disk(rim, r);
+        disk(core, r * (.64 + .11 * pulse));
+        disk(white, r * .4);
       } else if (s.kind === "laser") {
         gem(0x6600faff, 6, 22);
         box(0x39ffff, 2, 11);

@@ -581,3 +581,43 @@ Deno.test("Water impacts float and turn while small land wrecks remain anchored"
     throw Error("Missing floating debris");
   }
 });
+
+import { projectile, type Round, rounds } from "./src/projectiles.ts";
+Deno.test("Heavy enemies reserve the biggest rounds and halos never damage the player", () => {
+  const g = new Game();
+  const seen = new Set<Round>();
+  for (const enemy of g.enemies) {
+    const kind = projectile(enemy, 0);
+    seen.add(kind);
+    if (
+      rounds[kind].radius >= 9 && enemy.route?.hull !== "catamaran" &&
+      !["airship", "gunship", "tandem"].includes(enemy.kind)
+    ) {
+      throw Error("Oversized shot from " + enemy.kind);
+    }
+  }
+  if (seen.size !== Object.keys(rounds).length) {
+    throw Error("Unused projectile");
+  }
+  g.enemies = [];
+  run(g, 2);
+  for (const kind of seen) {
+    const edge = 6 + rounds[kind].radius;
+    for (const delta of [1, -1]) {
+      g.shield = 0;
+      g.hp = 5;
+      g.shots = [{
+        kind,
+        x: g.x + edge + delta,
+        y: g.y,
+        vx: 0,
+        vy: 0,
+        life: .1,
+      }];
+      run(g, 1 / 120);
+      if (g.hp !== (delta > 0 ? 5 : 4)) {
+        throw Error("Incorrect hit area " + kind);
+      }
+    }
+  }
+});

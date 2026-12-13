@@ -1,3 +1,4 @@
+import { projectile, type Round, rounds } from "./projectiles.ts";
 import { advanceCrashes, type Crash, crash } from "./crashes.ts";
 import {
   farmerPose,
@@ -34,7 +35,7 @@ export type Enemy = Point & {
   heading: number;
   wake: number;
 };
-type Shot = Body & { kind: "laser" | "rocket" | "red" | "rock" | "shell" };
+type Shot = Body & { kind: "laser" | "rocket" | Round | "rock" };
 export const lengthOfRoute = tourEnd;
 export class Game {
   readonly lakeSeed = Math.random();
@@ -272,7 +273,7 @@ export class Game {
             ) {
               const a = e.heading + offset, speed = heavy ? 212 : 168;
               this.shots.push({
-                kind: heavy && offset === 0 ? "shell" : "red",
+                kind: projectile(e, offset),
                 x: e.x,
                 y: e.y,
                 vx: Math.sin(a) * speed,
@@ -359,7 +360,7 @@ export class Game {
           : [0];
         for (const offset of spread) {
           this.shots.push({
-            kind: farm ? "shell" : "red",
+            kind: projectile(e, offset),
             x: origin.x,
             y: origin.y,
             vx: speed * Math.cos(angle + offset),
@@ -406,10 +407,11 @@ export class Game {
           s.kind === "shell" ? 7 : 19,
         );
       }
-      if (s.kind === "red" || s.kind === "rock" || s.kind === "shell") {
+      if (s.kind !== "laser" && s.kind !== "rocket") {
         if (
           !this.loopTime && this.shield <= 0 &&
-          Math.hypot(s.x - this.x, s.y - this.y) < (s.kind === "rock" ? 29 : 15)
+          Math.hypot(s.x - this.x, s.y - this.y) <
+            (s.kind === "rock" ? 29 : 6 + rounds[s.kind].radius)
         ) {
           this.hp--;
           this.shield = 1.4;
