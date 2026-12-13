@@ -1,5 +1,5 @@
 import { cloudCount, snowCount } from "./weather.ts";
-import { createScreenEffects, shakeDuration } from "./tsunami.ts";
+import { createScreenEffects } from "./tsunami.ts";
 import { arcadeText } from "./arcade.ts";
 import { robotPose } from "./loadout.ts";
 import { rounds } from "./projectiles.ts";
@@ -284,7 +284,7 @@ export async function createScene(
     }
   }
   let previousTime = 0;
-  return (g: Game) => {
+  return (g: Game, shakeEnabled = true) => {
     index = 0;
     offset = g.cameraX;
     const progress = g.loopTime ? 1 - g.loopTime / feel.loop : 0;
@@ -677,8 +677,10 @@ export async function createScene(
     );
     device.queue.writeBuffer(buffer, 0, data, 0, index);
     const bomb = g.loopTime ? undefined : g.bombWave;
-    const shake = g.loopTime
-      ? Math.min(1, (feel.loop - g.loopTime) / shakeDuration)
+    const shake = !shakeEnabled
+      ? 1
+      : g.loopTime
+      ? Math.min(1, progress / .94)
       : bomb
       ? Math.min(1, bomb.age / .38)
       : 1;

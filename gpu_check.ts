@@ -29,9 +29,9 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       size: width * height * 4,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     });
-    const capture = (x: number) => {
+    const capture = (x: number, shake = true) => {
       game.x = x;
-      draw(game);
+      draw(game, shake);
       return readFrame();
     };
     const readFrame = async () => {
@@ -162,14 +162,24 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
     if (moved < width * 15) {
       throw Error("Loop kick did not move distant scenery");
     }
+    for (const remaining of [.16, .04]) {
+      game.loopTime = feel.loop * remaining;
+      const moving = await capture(300), fixed = await capture(300, false);
+      const changes = moving.slice(0, width * 70).filter((pixel, i) =>
+        pixel !== fixed[i]
+      ).length;
+      if (remaining === .16 ? changes < width * 15 : changes !== 0) {
+        throw Error("Loop shake timing at " + remaining);
+      }
+    }
     // Equal camera zoom, fixed clock, hidden ship. Only the traveling wave
     // should change the surface well inside the outer ring.
     for (const d of [200, 3800, 5400, 13200]) {
       Object.assign(game, new Game(d), { hp: 0, y: 450, time: 3, enemies: [] });
       game.loopTime = feel.loop * .58;
-      const early = await capture(300);
+      const early = await capture(300, false);
       game.loopTime = feel.loop * .42;
-      const late = await capture(300);
+      const late = await capture(300, false);
       let changed = 0;
       for (let i = 0; i < early.length; i++) {
         const r = Math.hypot(
