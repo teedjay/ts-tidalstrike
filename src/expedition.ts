@@ -54,7 +54,10 @@ fn expeditionHeight(p:vec2f,rough:f32)->f32{
  let opposite=q+vec2f(440.,0.);
  let dune=pow(.5+.5*sin(p.y*.045+p.x*.013+noise(p*.009)*3.),2.)*29.;
  let clearing=smoothstep(135.,205.,length(q));
- let sand=max(dune*clearing*smoothstep(92.,145.,length(opposite)),pyramid(opposite)*1.16);
+ // Keep the tea rugs and the guide’s path clear of drifting dunes.
+ let campGround=smoothstep(165.,205.,length(q));
+ let path=smoothstep(59.,94.,length((opposite-vec2f(137.,0.))*vec2f(1.,.72)));
+ let sand=max(dune*campGround*path*smoothstep(92.,145.,length(opposite)),pyramid(opposite)*1.16);
  let snow=clamp((rough-.17)*345.,0.,227.)*smoothstep(83.,210.,abs(p.x-300.+42.*sin(p.y*.013)))*clearing;
  let coast=iceEdge(p);
  if(coast>0.){

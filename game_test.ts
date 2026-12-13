@@ -1,5 +1,5 @@
 import { residents } from "./src/residents.ts";
-import { settlements } from "./src/expedition.ts";
+import { campCenter, settlements } from "./src/expedition.ts";
 import { islandLife } from "./src/islands.ts";
 import { feel, Game, lengthOfRoute } from "./src/game.ts";
 function run(g: Game, seconds: number, ...keys: string[]) {
@@ -352,5 +352,34 @@ Deno.test("Residents fit alongside settlements and freeze with the game clock", 
       !frame.length || frame.some((x, i) => x !== paused[i]) ||
       frame.every((x, i) => x === later[i])
     ) throw Error("Resident motion at " + d);
+  }
+});
+
+Deno.test("Each desert and igloo village has activity at its gathering spots", () => {
+  function moving(x: number, y: number, r: number) {
+    const sample = (time: number) => {
+      const scene = residents(y + 450, time);
+      const nearby: number[] = [];
+      for (let i = 0; i < scene.length; i += 8) {
+        if (Math.hypot(scene[i] - x, scene[i + 1] - y) < r) {
+          nearby.push(...scene.subarray(i, i + 8));
+        }
+      }
+      return nearby;
+    };
+    const a = sample(1), b = sample(2);
+    if (!a.length || !b.length || a.every((v, i) => v === b[i])) {
+      throw Error("Inactive gathering spot at " + x + ", " + y);
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const { x, y, side } = campCenter(i, 0);
+    if (i < 4) {
+      moving(x + side * (i % 2 ? 30 : -26), y - 130, 32);
+      moving(x - side * 320, y, 48);
+    } else {
+      moving(x - side * 89, y - 10, 39);
+      moving(x + side * 81, y, 55);
+    }
   }
 });
