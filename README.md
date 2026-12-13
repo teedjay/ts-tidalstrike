@@ -46,8 +46,10 @@ power level 5. Large enemies drop cyan **P** and pink **M** upgrades.
   plasma beams.
 - **M** starts with a missile that seeks the largest visible enemy. The next
   upgrade drops a bomb that clears nearby enemies and shots in the upper quarter
-  of the screen. The final upgrade lets you deploy up to six orbiting robots
-  that fire outward. Hold **M** to add more, or collect pink **R** badges.
+  of the screen. At the final upgrade, press **M** to deploy one robot and
+  return to missiles. Upgrade again or collect pink **R** badges to build a
+  fleet of up to six. Each robot moves in and out independently as it orbits and
+  fires outward.
 
 You start with three lives and five hull points per life. After losing a life,
 press **Space** to continue immediately or wait for the nine-second countdown.

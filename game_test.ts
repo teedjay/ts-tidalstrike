@@ -699,8 +699,27 @@ Deno.test("Drops award medals, shared power and both weapon paths in order", () 
     if (i < 2) take(big);
   }
   if (g.gear.secondary !== 2) throw Error("Missing special upgrade");
-  run(g, 5, "KeyM");
-  if (g.gear.robots !== robotLimit) throw Error("Robot count");
+  run(g, 2, "KeyM");
+  if (
+    g.gear.robots !== 1 || Number(g.gear.secondary) !== 0 ||
+    !g.shots.some((s) => s.kind === "rocket")
+  ) throw Error("Robot deployment must switch back to missiles");
+  if (
+    !g.shots.some((s) => s.kind === "bot") || g.gear.primary !== 3 ||
+    g.gear.power !== 2
+  ) throw Error("Lost active equipment");
+  for (let count = 2; count <= robotLimit; count++) {
+    take(big);
+    if (Number(g.gear.secondary) !== 1 || g.gear.message !== "BOMB") {
+      throw Error("Bomb upgrade after deployment");
+    }
+    take(big);
+    run(g, 1.5, "KeyM");
+    if (Number(g.gear.robots) !== count || Number(g.gear.secondary) !== 0) {
+      throw Error("Incorrect deployment count");
+    }
+  }
+  if (Number(g.gear.robots) !== robotLimit) throw Error("Robot count");
   const drones = Array.from({ length: robotLimit }, (_, i) => robotPose(g, i));
   if (
     drones.some((p, i) =>
@@ -784,4 +803,52 @@ Deno.test("Three lives preserve the best loadout after two deaths, then end the 
     !g.done || g.waiting || Number(g.lives) || Number(g.hp) ||
     !arcadeText(g).length
   ) throw Error("Game over");
+});
+
+Deno.test("Robots pulse independently and fire outward from their moving positions", () => {
+  const g = new Game();
+  g.gear.robots = robotLimit;
+  const radii = (t: number) => {
+    g.time = t;
+    return Array.from({ length: robotLimit }, (_, i) => {
+      const p = robotPose(g, i);
+      return Math.hypot(p.x - g.x, p.y - g.y);
+    });
+  };
+  const a = radii(2), b = radii(2.5);
+  const changes = b.map((r, i) => r - a[i]);
+  if (
+    !changes.some((d) => d > 10) || !changes.some((d) => d < -10) ||
+    changes.some((d) => Math.abs(d) < .01)
+  ) throw Error("Synchronized or stationary orbit");
+  g.gear.fire(g, 1 / 120, new Set());
+  for (const [i, s] of g.shots.entries()) {
+    const p = robotPose(g, i);
+    if (s.x !== p.x || s.y !== p.y || s.vx * p.dx + s.vy * p.dy < 649) {
+      throw Error("Robot shot misaligned");
+    }
+  }
+});
+
+Deno.test("A spent deployment restores the robot, and a full fleet keeps bombs usable", () => {
+  const g = new Game();
+  g.time = 2;
+  g.y = 700;
+  g.enemies = [];
+  g.gear.secondary = 2;
+  run(g, .02, "KeyM");
+  g.gear.scatter(g);
+  run(g, 1);
+  if (g.gear.robots !== 1 || Number(g.gear.secondary) !== 0) {
+    throw Error("Spent deployment recovered twice");
+  }
+  g.gear.robots = robotLimit;
+  g.gear.primary = 3;
+  for (let i = 0; i < 2; i++) {
+    g.gear.drops.push({ x: g.x, y: g.y, kind: "secondary", age: 0 });
+  }
+  run(g, .02, "KeyM");
+  if (!g.shots.some((s) => s.kind === "bomb")) {
+    throw Error("Unusable secondary at fleet limit");
+  }
 });

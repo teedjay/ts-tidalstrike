@@ -21,7 +21,9 @@ export function enemySize(e: Enemy) {
 export function robotPose(g: Game, i: number) {
   const angle = g.time * 1.95 + i * 2 * Math.PI / g.gear.robots;
   const dx = Math.sin(angle), dy = -Math.cos(angle);
-  return { x: g.x + dx * 64, y: g.y + dy * 64, dx, dy, angle };
+  // Each slot has its own breathing rate and phase, independent of fleet size.
+  const radius = 92 + 28 * Math.sin(g.time * (2.15 + .23 * i) + i * 2.4);
+  return { x: g.x + dx * radius, y: g.y + dy * radius, dx, dy, angle };
 }
 export function guide(g: Game, s: Shot) {
   const missile = s.kind === "rocket";
@@ -60,6 +62,9 @@ export class Loadout {
   private chime = 0;
   private nextPrimary = true;
   private robotTimer = 0;
+  private get secondaryLimit() {
+    return this.robots >= robotLimit ? 1 : 2;
+  }
   private remember() {
     for (const key of ["primary", "secondary", "power", "robots"] as const) {
       this.best[key] = Math.max(this.best[key], this[key]);
@@ -69,10 +74,11 @@ export class Loadout {
     const size = enemySize(e);
     let kind: Prize = size < 23 ? "medal" : "power";
     if (size >= 29) {
-      if (this.primary === 3 && this.secondary === 2) {
+      if (this.primary === 3 && this.secondary === this.secondaryLimit) {
         kind = this.robots < robotLimit ? "robot" : "power";
       } else {
-        kind = this.primary < 3 && (this.nextPrimary || this.secondary === 2)
+        kind = this.primary < 3 &&
+            (this.nextPrimary || this.secondary === this.secondaryLimit)
           ? "primary"
           : "secondary";
         this.nextPrimary = kind === "secondary";
@@ -107,19 +113,32 @@ export class Loadout {
     }
   }
   private collect(g: Game, p: Pickup) {
-    const previous = { ...this.best };
+    const previous = {
+      primary: this.primary,
+      secondary: this.secondary,
+      robots: this.robots,
+    };
     const score = g.score;
     if (p.kind === "medal") g.score += 250;
     else {
       const key = p.kind === "robot" ? "robots" : p.kind;
-      const cap =
-        { primary: 3, secondary: 2, power: 5, robots: robotLimit }[key];
+      const cap = {
+        primary: 3,
+        secondary: this.secondaryLimit,
+        power: 5,
+        robots: robotLimit,
+      }[key];
       if (p.recovery) this[key] = Math.max(this[key], p.recovery);
       else if (this[key] < cap) this[key]++;
-      else if (key === "primary" && this.secondary < 2) this.secondary++;
-      else if (key === "secondary" && this.primary < 3) this.primary++;
+      else if (key === "primary" && this.secondary < this.secondaryLimit) {
+        this.secondary++;
+      } else if (key === "secondary" && this.primary < 3) this.primary++;
       else if (this.power < 5) this.power++;
       else g.score += 500;
+      if (this.robots === robotLimit) {
+        this.secondary = Math.min(this.secondary, 1);
+        this.best.secondary = Math.min(this.best.secondary, 1);
+      }
       this.remember();
     }
     this.message = p.recovery
@@ -184,7 +203,12 @@ export class Loadout {
       if (this.secondary === 2) {
         if (this.robots < robotLimit) {
           this.robots++;
+          // The deployment is spent. Recover the robot itself after a death.
+          this.secondary = 0;
+          this.best.secondary = 0;
           this.remember();
+          this.message = "ROBOT ×" + this.robots;
+          this.messageUntil = g.time + .85;
           g.sound(430, 1250, .3);
         } else this.robotTimer = 0;
         g.missile = .86 * cooldown;
