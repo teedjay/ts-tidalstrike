@@ -128,6 +128,39 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
         draw(scene);
       }
     }
+    // Hold the camera fixed and sample a small patch away from the shore.
+    for (
+      const [x, y] of [
+        [300, 340],
+        [75, 2950],
+        [40, 3800],
+        [561, 4680],
+        [63, 5470],
+        [80, 6300],
+        [520, 6760],
+        [300, 10500],
+        [215, 13070],
+        [133, 16750],
+      ]
+    ) {
+      const g = new Game(y + 450);
+      g.time = 3;
+      g.y = 1080;
+      g.enemies = [];
+      Object.assign(game, g);
+      const first = await capture(300);
+      game.time += .71;
+      const second = await capture(300);
+      let changed = 0;
+      for (let v = -5; v <= 5; v++) {
+        for (let u = -5; u <= 5; u++) {
+          const index = (height / 2 + v) * width + Math.round(x * width / 600) +
+            u;
+          if (first[index] !== second[index]) changed++;
+        }
+      }
+      if (changed < 25) throw Error("Still water at " + x + ", " + y);
+    }
     const error = await device.popErrorScope();
     if (error) throw Error(error.message);
     const fraction = left.filter((pixel, i) => pixel !== right[i]).length /

@@ -18,6 +18,11 @@ fn noise(p:vec2f)->f32{
  let i=floor(p);let f=fract(p);let a=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2f(1,0)),a.x),mix(hash(i+vec2f(0,1)),hash(i+1.),a.x),a.y);
 }
+fn ripples(p:vec2f,t:f32)->vec3f{
+ let n=noise(p*vec2f(.064,.27)+vec2f(t*.33,t*.65));
+ let crest=sin(p.y*.59+4.*n+t*2.);
+ return vec3f(.76,.95,1.)*(.07*n+.04*crest+.19*smoothstep(.72,.96,n)*smoothstep(.6,1.,crest));
+}
 @fragment fn ocean(@builtin(position) pos:vec4f)->@location(0) vec4f{
  let uv=(pos.xy/frame.zw-.5)/camera.z+.5;
  let p=vec2f(uv.x*600.+camera.y,frame.x-uv.y*900.);

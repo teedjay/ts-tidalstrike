@@ -1,3 +1,6 @@
+import { residents } from "./src/residents.ts";
+import { settlements } from "./src/expedition.ts";
+import { islandLife } from "./src/islands.ts";
 import { feel, Game, lengthOfRoute } from "./src/game.ts";
 function run(g: Game, seconds: number, ...keys: string[]) {
   const input = new Set(keys);
@@ -199,7 +202,6 @@ Deno.test("fish take off and land within each lake's irregular shoreline", () =>
   }
 });
 
-import { settlements } from "./src/expedition.ts";
 import { waveModels } from "./src/wave_models.ts";
 Deno.test("each new shortcut reaches both formations and their surface effects", () => {
   for (
@@ -315,5 +317,40 @@ Deno.test("helicopter salvos are independent of the simulation step", () => {
       return count;
     };
     if (shots(60) !== shots(120)) throw Error("inconsistent fire");
+  }
+});
+
+Deno.test("Residents fit alongside settlements and freeze with the game clock", () => {
+  for (let d = 0; d < lengthOfRoute; d += 49) {
+    const t = d / 113;
+    const scenery = d > 5600 ? settlements(d, t) : islandLife(d, t);
+    const actors = residents(d, t);
+    if (
+      actors.byteLength + scenery.byteLength > 65536 || actors.length % 8 ||
+      !actors.every(Number.isFinite)
+    ) throw Error("Invalid scenery at " + d);
+  }
+  for (
+    const d of [
+      1200,
+      3000,
+      3950,
+      5050,
+      6900,
+      9100,
+      10900,
+      13700,
+      14600,
+      17000,
+      17800,
+    ]
+  ) {
+    const frame = residents(d, 3);
+    const paused = residents(d, 3);
+    const later = residents(d, 3.4);
+    if (
+      !frame.length || frame.some((x, i) => x !== paused[i]) ||
+      frame.every((x, i) => x === later[i])
+    ) throw Error("Resident motion at " + d);
   }
 });

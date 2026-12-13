@@ -1,3 +1,4 @@
+import { residents } from "./residents.ts";
 import { landmarks } from "./landmarks.ts";
 import { cityLength, cityStarts, tourStart } from "./tour.ts";
 import { fishJumps, flightTime } from "./lakes.ts";
@@ -56,7 +57,7 @@ export async function createScene(
     entries: [{ binding: 1, resource: { buffer: camera } }],
   });
   const sceneryBuffer = device.createBuffer({
-    size: 32768,
+    size: 65536,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   const units = device.createBuffer({
@@ -283,6 +284,10 @@ export async function createScene(
     const scenery = g.distance > 5600
       ? settlements(g.distance, g.time)
       : islandLife(g.distance, g.time);
+    const locals = residents(g.distance, g.time);
+    if (locals.length) {
+      device.queue.writeBuffer(sceneryBuffer, scenery.byteLength, locals);
+    }
     if (scenery.length) device.queue.writeBuffer(sceneryBuffer, 0, scenery);
     const enemies = enemyBlocks(g);
     if (enemies.length) device.queue.writeBuffer(units, 0, enemies);
@@ -412,9 +417,9 @@ export async function createScene(
     pass.setBindGroup(0, buildings);
     pass.setVertexBuffer(0, instances);
     pass.draw(60, blocks.length / 8);
-    if (scenery.length) {
+    if (scenery.length || locals.length) {
       pass.setVertexBuffer(0, sceneryBuffer);
-      pass.draw(60, scenery.length / 8);
+      pass.draw(60, (scenery.length + locals.length) / 8);
     }
     if (enemies.length) {
       pass.setVertexBuffer(0, units);

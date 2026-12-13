@@ -24,7 +24,7 @@ fn neighborhood(p:vec2f,grass:vec3f,t:f32)->vec3f{
  if(path<2.8||abs(pool-23.)<2.8){lawn=vec3f(.94,.82,.55);}
  if(style==1){lawn=mix(vec3f(.24,.54,.21),vec3f(.46,.71,.23),step(.5,fract(local.x*.057)));if(abs(local.x)<3. || abs(local.y)<3.){lawn=vec3f(.81,.76,.57);}}
  else if(style==2){if(abs(local.x)<19. && abs(local.y)<31.){lawn=vec3f(.12,.45,.38);if(abs(local.x)>16. || abs(local.y)>28. || abs(local.y)<1. || abs(abs(local.y)-16.)<.9){lawn=vec3f(.96,.94,.79);}}}
- else if(pool<18.){lawn=mix(vec3f(.03,.42,.58),vec3f(.2,.82,.77),smoothstep(7.,18.,pool));}
+ else if(pool<18.){lawn=mix(vec3f(.03,.42,.58),vec3f(.2,.82,.77),smoothstep(7.,18.,pool))+ripples(p,t);}
  c=mix(c,lawn,inside);
  }else if(lot==2u){
  var lawn=vec3f(.34,.55,.18)+grass*.34;

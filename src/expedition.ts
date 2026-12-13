@@ -27,7 +27,7 @@ fn distantLand(p:vec2f)->vec3f{
  sand+=.035*sin(p.y*.53+wind*15.);
  let pool=length(q*vec2f(1.,1.35))-53.+12.*(noise(p*.04)-.5);
  if(pool<21.){sand=mix(vec3f(.37,.65,.2)+grain*.12,sand,smoothstep(8.,21.,pool));}
- if(pool<1.){sand=mix(vec3f(.01,.48,.59),vec3f(.35,.95,.86),smoothstep(-37.,1.,pool))+.1*noise(p*vec2f(.07,.31)+frame.y*.6);}
+ if(pool<1.){sand=mix(vec3f(.01,.48,.59),vec3f(.35,.95,.86),smoothstep(-37.,1.,pool))+ripples(p,frame.y);}
  let valley=p.x-300.+42.*sin(p.y*.013);
  let glacier=abs(valley)+22.*wind;
  let fracture=abs(sin(p.y*.058+wind*7.+noise(p*.036)*1.6));
@@ -41,7 +41,7 @@ fn distantLand(p:vec2f)->vec3f{
  let outline=length(q*vec2f(1.,.69))-112.+27.*(noise(q*.029+floor((p.y+230.)/460.))-.5);
  let rim=min(outline,coast);
  snow+=vec3f(.09,.32,.34)*(1.-smoothstep(0.,34.,rim));
- if(rim<8.){snow=vec3f(.3,.76,.91);}
+ if(rim<8.){snow=vec3f(.3,.76,.91)+ripples(p,frame.y);}
  if(rim<0.){snow=vec3f(.63,.83,.96)+.13*wind+.04*grain;}
  if(rim>20. && waves>.92){snow+=.31;}
  let chip=p+vec2f(6.*sin(frame.y*.6),0.);
@@ -82,6 +82,15 @@ fn expeditionRock(p:vec2f,z:f32,light:f32)->vec3f{
 }
 `;
 
+export function campCenter(i: number, time: number) {
+  const side = i % 2 ? 1 : -1, t = time * .44 + i;
+  return {
+    x: 300 + side * (220 + (i >= 8 ? 9 * Math.sin(t) : 0)),
+    y: first + spacing * i,
+    side,
+    t,
+  };
+}
 export function settlements(distance: number, time: number) {
   const data: number[] = [];
   const wood = 17,
@@ -94,13 +103,10 @@ export function settlements(distance: number, time: number) {
     dark = 26,
     black = 27,
     ice = 31,
-    snow = 32,
-    gray = 33;
+    snow = 32;
   for (let i = 0; i < 13; i++) {
-    const y = first + spacing * i;
+    const { x, y, side, t } = campCenter(i, time);
     if (distance - y < -250 || distance - y > 1200) continue;
-    const side = i % 2 ? 1 : -1, t = time * .44 + i;
-    const x = 300 + side * (220 + (i >= 8 ? 9 * Math.sin(t) : 0));
     const box = (
       a: number,
       b: number,
@@ -167,51 +173,6 @@ export function settlements(distance: number, time: number) {
       if (i % 3 !== 0) tent(-33, 68, red);
       if (i % 3 !== 2) tent(23, 86, tan);
       if (i % 3 === 0) tent(-32, 65, aqua);
-      // Bears and cubs pad across the floe.
-      for (const [a, b, s] of [[-44, 4, 1], [-15, -12, .67], [29, 11, .9]]) {
-        if (i % 2 && a === 29) continue;
-        const u = a + 7 * Math.sin(t * 2 + b);
-        box(u, b, 2, 24 * s, 34 * s, 4, gray);
-        for (const k of [-1, 1]) {
-          for (const j of [-1, 1]) {
-            box(
-              u + 9 * k * s,
-              b + (10 * j + 3 * Math.sin(t * 7 + j * k)) * s,
-              0,
-              7 * s,
-              10 * s,
-              6,
-              ice,
-            );
-          }
-        }
-        box(u, b, 5, 20 * s, 33 * s, 9, snow);
-        box(u, b - 16 * s, 9, 19 * s, 17 * s, 10, snow);
-        box(u, b - 25 * s, 10, 8 * s, 6 * s, 5, black);
-        for (const k of [-1, 1]) {
-          box(u + 7 * k * s, b - 11 * s, 18, 5 * s, 5 * s, 3, cream);
-          box(u + 4 * k * s, b - 20 * s, 19, 2, 2, 1, black);
-        }
-      }
-      for (let j = 0; j < 2 + i % 3; j++) {
-        const a = -49 + j * 32, b = -72 + 17 * Math.sin(j * 5 + i);
-        box(a, b, 0, 14, 29, 8, gray);
-        box(a, b - 12, 6, 13, 13, 8, dark);
-        box(a, b - 19, 8, 8, 6, 4, tan);
-        for (const k of [-1, 1]) {
-          box(
-            a + k * 9,
-            b - 3,
-            2,
-            11,
-            5,
-            3,
-            black,
-            k * (.7 + .24 * Math.sin(t * 6 + j)),
-          );
-          box(a + k * 4, b + 16, 0, 6, 9, 3, black, k * .45);
-        }
-      }
     }
   }
   return new Float32Array(data);
