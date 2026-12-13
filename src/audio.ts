@@ -1,3 +1,4 @@
+import { Engines } from "./engines.ts";
 // All voices are synthesized from phase, envelopes and filtered noise.
 export type Cue =
   | "bullet"
@@ -191,6 +192,7 @@ export function synth(cue: Cue, amount = 1) {
 export class ArcadeAudio {
   context = new AudioContext();
   private bus = this.context.createDynamicsCompressor();
+  engines = new Engines(this.context, this.bus);
   private lastBlast = -1;
   private lastSize = 0;
   constructor() {

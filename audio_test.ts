@@ -1,3 +1,4 @@
+import { engineMix, engineWave } from "./src/engines.ts";
 import { type Cue, rate, synth } from "./src/audio.ts";
 import { feel, Game } from "./src/game.ts";
 
@@ -61,4 +62,42 @@ Deno.test("Weapon and wave cues follow game events and wave durations", () => {
   if (cues.join() !== "bullet,seeker,laser,beam,bomb,ripple,loop,tsunami") {
     throw Error(cues.join());
   }
+});
+
+Deno.test("Engine mix follows passing aircraft and stays quiet across swarms", () => {
+  const g = new Game();
+  g.y = 500;
+  const jet = { ...g.enemies[0], kind: "jet" as const, x: 120, y: 300 };
+  g.enemies = [jet];
+  const inbound = engineMix(g).get("jet")!;
+  jet.x = 480;
+  jet.y = 700;
+  const outbound = engineMix(g).get("jet")!;
+  if (
+    inbound.pan >= 0 || outbound.pan <= 0 || inbound.pitch <= outbound.pitch
+  ) throw Error("Flyby");
+  const kinds = [
+    "jet",
+    "scout",
+    "tandem",
+    "prop",
+    "boat",
+    "bike",
+    "tractor",
+  ] as const;
+  g.enemies = Array.from(
+    { length: 140 },
+    (_, i) => ({ ...jet, kind: kinds[i % kinds.length] }),
+  );
+  const mix = engineMix(g);
+  let sum = 0;
+  for (const [family, m] of mix) {
+    sum += m.level;
+    const data = engineWave(family, rate);
+    const rms = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / rate);
+    if (!(rms > .05 && rms < .6)) throw Error(family);
+  }
+  if (mix.size !== 7 || sum > .085001) throw Error("Swarm volume");
+  g.hp = 0;
+  if (engineMix(g).size) throw Error("Engines during countdown");
 });

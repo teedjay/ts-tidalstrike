@@ -96,6 +96,7 @@ async function main() {
         game.step(1 / 120, keys);
         debt -= 1 / 120;
       }
+      audio?.engines.update(game);
       loopStatus.textContent = game.loopTime
         ? "LOOPING"
         : game.loopCooldown
