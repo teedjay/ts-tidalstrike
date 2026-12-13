@@ -1,11 +1,9 @@
 import { ArcadeAudio } from "./audio.ts";
-import { primaryNames } from "./loadout.ts";
+import { createOsd } from "./osd.ts";
 import { cities, cityLength, cityStarts, tourStart } from "./tour.ts";
 import { Game } from "./game.ts";
 import { renderer } from "./render.ts";
 const lives = document.querySelector("#lives")!,
-  primary = document.querySelector("#primary")!,
-  power = document.querySelector("#power")!,
   hint = document.querySelector<HTMLElement>("#hint")!;
 const gain = document.querySelector("#gain")!;
 const place = document.querySelector("#place")!;
@@ -14,10 +12,9 @@ const starts = [0, 2220, 3260, 4410, 5980, 7860, 9780, ...cityStarts];
 const panel = document.querySelector("section")!,
   button = document.querySelector("button")!,
   title = document.querySelector("h1")!;
-const loopStatus = document.querySelector("#loop")!;
+const updateOsd = createOsd();
 const score = document.querySelector("#score")!,
-  hull = document.querySelector("#hull")!,
-  missile = document.querySelector("#missile")!;
+  hull = document.querySelector("#hull")!;
 let game = new Game(),
   started = false,
   paused = false,
@@ -97,25 +94,12 @@ async function main() {
         debt -= 1 / 120;
       }
       audio?.engines.update(game);
-      loopStatus.textContent = game.loopTime
-        ? "LOOPING"
-        : game.loopCooldown
-        ? "LOOP " + game.loopCooldown.toFixed(1) + "s"
-        : "LOOP";
       score.textContent = String(game.score).padStart(6, "0");
       hull.textContent = "◆".repeat(game.hp) + "◇".repeat(5 - game.hp);
-      const gear = game.gear;
       lives.textContent = "LIVES ×" + game.lives;
-      primary.textContent = "SPACE  " + primaryNames[gear.primary];
-      power.textContent = "PWR " + gear.power;
-      missile.textContent = "M  " + gear.secondaryName +
-        (gear.secondaryName === "ROBOT"
-          ? " ×" + gear.robots
-          : game.missile > 0
-          ? " " + game.missile.toFixed(1) + "s"
-          : "");
       if (game.done && game.hp) overlay("CLEAR", "RETRY [R]");
     }
+    updateOsd(game, started && !paused);
     gain.textContent =
       started && !paused && game.hp > 0 && game.gear.messageUntil > game.time
         ? game.gear.message

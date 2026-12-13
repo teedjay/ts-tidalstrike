@@ -1,3 +1,4 @@
+import { meters } from "./src/osd.ts";
 import { residents } from "./src/residents.ts";
 import { campCenter, settlements } from "./src/expedition.ts";
 import { islandLife } from "./src/islands.ts";
@@ -1029,5 +1030,39 @@ Deno.test("Recovery spreads during countdown and play, including at screen corne
         )
       ) throw Error("Unreachable pickup");
     }
+  }
+});
+
+Deno.test("OSD tracks upgrades, deployment and recharge across weapon changes", () => {
+  for (
+    const [secondary, robots, name] of [[0, 0, "MISSILE"], [1, 0, "BOMB"], [
+      2,
+      0,
+      "ROBOT",
+    ], [2, 6, "TSUNAMI"]] as const
+  ) {
+    const g = new Game();
+    g.time = 2;
+    g.y = 500;
+    g.enemies = [];
+    Object.assign(g.gear, { primary: 3, power: 5, secondary, robots });
+    const start = meters(g);
+    if (
+      start.primary !== "PLASMA" || start.power !== 5 ||
+      start.secondary !== name || start.reload !== 1
+    ) throw Error("Loadout");
+    run(g, 1 / 120, "KeyM");
+    const fired = meters(g);
+    if (
+      fired.reload !== 0 || fired.robots !== (name === "ROBOT" ? 1 : robots)
+    ) throw Error("Launch " + name);
+    run(g, g.missileDuration / 2);
+    if (Math.abs(meters(g).reload - .5) > .02) throw Error("Reload " + name);
+    run(g, 1);
+    if (meters(g).reload !== 1) throw Error("Ready " + name);
+    g.dodge();
+    if (meters(g).loop !== 0) throw Error("Loop launch");
+    run(g, feel.loopCooldown + .02);
+    if (meters(g).loop !== 1) throw Error("Loop recharge");
   }
 });

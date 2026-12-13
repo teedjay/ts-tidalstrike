@@ -72,6 +72,7 @@ export class Game {
   score = 0;
   fire = 0;
   missile = 0;
+  missileDuration = 1;
   loopTime = 0;
   loopCooldown = 0;
   gear = new Loadout();
@@ -84,6 +85,7 @@ export class Game {
   launchTsunami() {
     this.tsunamiTime = feel.tsunami;
     this.missile = feel.tsunami + .25;
+    this.missileDuration = this.missile;
     this.bombWave = undefined;
     this.sound("tsunami", feel.tsunami);
   }

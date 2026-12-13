@@ -228,7 +228,7 @@ export class Loadout {
           this.robots++;
           this.message = "ROBOT ×" + this.robots;
           g.sound("deploy");
-          g.missile = .86 * cooldown;
+          g.missileDuration = g.missile = .86 * cooldown;
         } else {
           g.launchTsunami();
           this.message = "TSUNAMI";
@@ -238,7 +238,7 @@ export class Loadout {
         this.best.secondary = 0;
         this.remember();
       } else {
-        g.missile = 1.35 * cooldown;
+        g.missileDuration = g.missile = 1.35 * cooldown;
         g.sound(this.secondary ? "bomb" : "rocket");
         g.shots.push({
           kind: this.secondary ? "bomb" : "rocket",
