@@ -41,13 +41,59 @@
     text-shadow: 0 2px 3px #001426;
   }
   header {
-    background: linear-gradient(#021326bb,transparent);
     padding-bottom: 8%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    row-gap: .8cqw;
+    background: linear-gradient(#021326ec,#02132688 60%,transparent);
+  }
+  header :nth-child(3n+2) {
+    text-align: center;
+  }
+  header :nth-child(3n) {
+    text-align: right;
+  }
+  #primary {
+    color: #60faff;
+  }
+  #power {
+    color: #9aff7b;
+  }
+  #missile {
+    color: #ff9beb;
+  }
+  #gain {
+    position: absolute;
+    top: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #fff49b;
+    letter-spacing: .12em;
+    font-size: 2.6cqw;
+    padding: .7cqw 1.6cqw;
+    background: #081333cc;
+    pointer-events: none;
+  }
+  #gain:empty {
+    display: none;
+  }
+  #hint {
+    position: absolute;
+    top: 70%;
+    left: 50%;
+    transform: translateX(-50%) skew(-8deg);
+    white-space: pre;
+    padding: 2cqw 4cqw;
+    color: #061735;
+    background: #fff2cc;
+    border-bottom: .8cqw solid #ff6636;
+    letter-spacing: .08em;
+    font-size: 2.9cqw;
   }
   footer {
     bottom: 0;
     background: linear-gradient(transparent,#021326cc);
-    padding-top: 8%;
+    padding-top: 9%;
   }
   b {
     color: #75fff4;
@@ -110,9 +156,9 @@
   </style>
   <main>
     <canvas width="900" height="1350"></canvas>
-    <header><span id="score">000000</span><b id="hull">◆◆◆◆◆</b><b id="loop">LOOP READY</b><span id="missile">MSL READY</span></header><span id="place"></span>
+    <header><span id="score">000000</span><b id="hull">◆◆◆◆◆</b><span id="lives">LIVES ×3</span><span id="primary">SPACE  BULLETS</span><span id="power">PWR 1</span><span id="missile">M  MISSILE</span></header><span id="place"></span><span id="gain"></span><span id="hint" hidden></span>
     <section><b id="zone">00 / CORAL COAST</b><h1>TIDAL<br><em>STRIKE</em></h1><button disabled>LOADING</button><p>1 SEA · 2 CITY · 3 FARMS · 4 PEAKS<br>5 DUNES · 6 GLACIERS · 7 ICE FLOES<br>8 LONDON · 9 PARIS · 0 NEW YORK · − ROME</p></section>
-    <footer><span><b>WASD</b> MOVE</span><span><b>SPACE</b> FIRE</span><span><b>M</b> MISSILE</span><span><b>N</b> LOOP</span><span><b>P</b> PAUSE</span><span><b>R</b> RESET</span></footer>
+    <footer><span><b>WASD</b> MOVE</span><span><b>SPACE</b> FIRE</span><span><b>M</b> SPECIAL</span><span><b>N</b> <span id="loop">LOOP READY</span></span><span><b>P</b> PAUSE</span><span><b>R</b> RESET</span></footer>
   </main>
   <script>
   /*game*/

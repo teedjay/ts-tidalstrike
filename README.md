@@ -38,11 +38,28 @@ local server above.
 
 ## Controls
 
+Fly close to collect a drop. A gold medal from a small enemy adds 250 points.
+Green **+** pickups from medium enemies strengthen both equipped weapons up to
+power level 5. Large enemies drop cyan **P** and pink **M** upgrades.
+
+- **Space** advances from bullets to homing bullets, short lasers and long
+  plasma beams.
+- **M** starts with a missile that seeks the largest visible enemy. The next
+  upgrade drops a bomb that clears nearby enemies and shots in the upper quarter
+  of the screen. The final upgrade lets you deploy up to six orbiting robots
+  that fire outward. Hold **M** to add more, or collect pink **R** badges.
+
+You start with three lives and five hull points per life. After losing a life,
+press **Space** to continue immediately or wait for the nine-second countdown.
+Your score and position carry over. Recovery pickups fly back to the ship and
+restore your best equipment from the run, including robots. You have three
+seconds of protection. After **GAME OVER**, press **Space** to start a new run.
+
 | Key     | Action                                                                                |
 | ------- | ------------------------------------------------------------------------------------- |
 | W A S D | Move                                                                                  |
-| Space   | Launch or hold to fire                                                                |
-| M       | Launch a homing missile                                                               |
+| Space   | Launch, continue or hold to fire                                                      |
+| M       | Use the current secondary weapon                                                      |
 | N       | Loop to clear all shots and destroy nearby enemies                                    |
 | P       | Pause or resume                                                                       |
 | R       | Restart                                                                               |

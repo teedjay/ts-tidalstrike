@@ -66,7 +66,7 @@ Deno.test("loop dodges incoming shots, then restores damage and firing", () => {
   if (g.loopTime) throw Error("cooldown");
   hit();
   run(g, .04, "Space");
-  if (Number(g.hp) !== 4 || !g.shots.some((s) => s.kind === "laser")) {
+  if (Number(g.hp) !== 4 || !g.shots.some((s) => s.kind === "bullet")) {
     throw Error("recovery");
   }
   run(g, 2);
@@ -631,7 +631,7 @@ Deno.test("Loop dissolves every shot and burns enemies entering its radius once"
   const far = { ...gun, x: g.x + feel.loopRadius + 10, y: g.y, delay: .05 };
   g.enemies = [
     { ...gun, x: g.x, y: g.y - feel.loopRadius },
-    { ...scout, x: g.x + 80, y: g.y },
+    { ...scout, x: g.x + 140, y: g.y },
     { ...gun, x: g.x, y: g.y - feel.loopRadius - 15 },
     far,
   ];
@@ -666,4 +666,122 @@ Deno.test("Loop dissolves every shot and burns enemies entering its radius once"
   far.delay = 0;
   run(g, .05);
   if (!g.shots.length) throw Error("Fire did not resume after landing");
+});
+
+import { guide, robotLimit, robotPose } from "./src/loadout.ts";
+import { arcadeText } from "./src/arcade.ts";
+Deno.test("Drops award medals, shared power and both weapon paths in order", () => {
+  const g = new Game();
+  const small = g.enemies.find((e) => e.kind === "scout")!,
+    medium = g.enemies.find((e) => e.kind === "tank")!,
+    big = g.enemies.find((e) => e.kind === "tandem")!;
+  g.enemies = [];
+  run(g, 2);
+  function take(e: typeof small) {
+    g.gear.drop({ ...e, x: g.x, y: g.y });
+    run(g, 1 / 120);
+  }
+  take(small);
+  if (g.score !== 250) throw Error("Medal");
+  take(medium);
+  if (g.gear.power !== 2 || g.gear.primary || g.gear.secondary) {
+    throw Error("Strength pickup");
+  }
+  for (const [i, kind] of ["bullet", "seeker", "laser", "beam"].entries()) {
+    g.fire = 0;
+    g.shots = [];
+    run(g, 1 / 120, "Space");
+    if (
+      !g.shots.every((s) => s.kind === kind && (s.damage ?? 0) >= 2) ||
+      g.shots.length !== 2
+    ) throw Error("Missing " + kind);
+    if (i < 3) take(big);
+    if (i < 2) take(big);
+  }
+  if (g.gear.secondary !== 2) throw Error("Missing special upgrade");
+  run(g, 5, "KeyM");
+  if (g.gear.robots !== robotLimit) throw Error("Robot count");
+  const drones = Array.from({ length: robotLimit }, (_, i) => robotPose(g, i));
+  if (
+    drones.some((p, i) =>
+      Math.hypot(p.x - g.x, p.y - g.y) < 63 ||
+      i > 0 && Math.hypot(p.x - drones[0].x, p.y - drones[0].y) < 60
+    )
+  ) throw Error("Drone spacing");
+  if (
+    !g.shots.some((s) =>
+      s.kind === "bot" && s.vx * (s.x - g.x) + s.vy * (s.y - g.y) > 0
+    )
+  ) throw Error("Robot aim");
+});
+Deno.test("Missile prioritizes the largest visible target and bomb clears the upper quarter", () => {
+  const g = new Game();
+  const gun = g.enemies.find((e) => e.kind === "gun")!;
+  const big = g.enemies.find((e) => e.kind === "tandem")!;
+  g.enemies = [];
+  run(g, 2);
+  g.enemies = [{ ...gun, x: 295, y: 630 }, { ...big, x: 460, y: 200 }, {
+    ...big,
+    x: 300,
+    y: -10,
+  }];
+  const s = { kind: "rocket" as const, x: 300, y: 700, vx: 0, vy: 0, life: 1 };
+  guide(g, s);
+  if (s.vx < 100 || s.vy >= 0) throw Error("Missile selection");
+  const b = { ...s, kind: "seeker" as const };
+  guide(g, b);
+  if (b.vx >= 0) throw Error("Homing bullets should prefer closer enemy");
+  g.enemies = [{ ...gun, x: 300, y: 148, delay: 10 }, {
+    ...gun,
+    x: 555,
+    y: 148,
+    delay: 10,
+  }];
+  g.gear.secondary = 1;
+  run(g, .82, "KeyM");
+  if (
+    !g.bombWave || g.bombWave.y > 230 || g.bombWave.radius >= feel.loopRadius ||
+    g.enemies.length !== 1 || g.score !== 100
+  ) throw Error("Bomb impact");
+  run(g, 1);
+  if (g.bombWave) throw Error("Lingering wave");
+});
+Deno.test("Three lives preserve the best loadout after two deaths, then end the game", () => {
+  const g = new Game();
+  g.enemies = [];
+  run(g, 2);
+  const die = () => {
+    g.hp = 1;
+    g.shield = 0;
+    g.shots.push({ kind: "red", x: g.x, y: g.y, vx: 0, vy: 0, life: 1 });
+    run(g, 1 / 120);
+  };
+  if (g.lives !== 3) throw Error("Wrong starting lives");
+  Object.assign(g.gear, { primary: 3, secondary: 2, power: 5, robots: 4 });
+  die();
+  if (
+    g.done || !g.waiting || g.gear.power !== 1 || g.gear.drops.length !== 13
+  ) throw Error("Wrong death state");
+  const d = g.distance;
+  run(g, 1);
+  if (g.distance !== d || !arcadeText(g).length) throw Error("Countdown");
+  g.resumeLife();
+  if (g.waiting || !g.shield || g.hp !== 5) throw Error("Continue");
+  run(g, .08);
+  die();
+  if (g.gear.drops.length !== 13 || Number(g.lives) !== 1) {
+    throw Error("Previous strength lost");
+  }
+  run(g, feel.countdown + .8);
+  if (
+    g.waiting || g.gear.primary !== 3 || g.gear.secondary !== 2 ||
+    Number(g.gear.power) !== 5 || g.gear.robots !== 4 ||
+    Number(g.gear.drops.length)
+  ) throw Error("Could not recover");
+  die();
+  g.resumeLife();
+  if (
+    !g.done || g.waiting || Number(g.lives) || Number(g.hp) ||
+    !arcadeText(g).length
+  ) throw Error("Game over");
 });

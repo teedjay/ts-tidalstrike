@@ -1,6 +1,12 @@
+import { primaryNames, secondaryNames } from "./loadout.ts";
 import { cities, cityLength, cityStarts, tourStart } from "./tour.ts";
 import { Game } from "./game.ts";
 import { renderer } from "./render.ts";
+const lives = document.querySelector("#lives")!,
+  primary = document.querySelector("#primary")!,
+  power = document.querySelector("#power")!,
+  hint = document.querySelector<HTMLElement>("#hint")!;
+const gain = document.querySelector("#gain")!;
 const place = document.querySelector("#place")!;
 const shortcuts = "1234567890-";
 const starts = [0, 2220, 3260, 4410, 5980, 7860, 9780, ...cityStarts];
@@ -77,7 +83,10 @@ async function main() {
       if (paused) play();
       else pause();
     }
-    if (e.code === "Space" && (!started || game.done)) play();
+    if (e.code === "Space") {
+      if (!started || game.done) play();
+      else if (!paused && game.waiting) game.resumeLife();
+    }
     keys.add(e.code);
   });
   globalThis.addEventListener("keyup", (e) => keys.delete(e.code));
@@ -93,7 +102,7 @@ async function main() {
       game.effects.step(dt, (game.distance - prev) / Math.max(dt, .001));
       game.volcano(dt, false);
       game.x = 300 + 310 * Math.sin(game.time * .53);
-    } else if (!paused && !game.done) {
+    } else if (!paused && (!game.done || game.lives === 0)) {
       debt += dt;
       while (debt >= 1 / 120) {
         game.step(1 / 120, keys);
@@ -106,9 +115,28 @@ async function main() {
         : "LOOP READY";
       score.textContent = String(game.score).padStart(6, "0");
       hull.textContent = "◆".repeat(game.hp) + "◇".repeat(5 - game.hp);
-      missile.textContent = "MSL " +
-        (game.missile > 0 ? game.missile.toFixed(1) + "s" : "READY");
-      if (game.done) overlay(game.hp ? "CLEAR" : "DOWN", "RETRY [R]");
+      const gear = game.gear;
+      lives.textContent = "LIVES ×" + game.lives;
+      primary.textContent = "SPACE  " + primaryNames[gear.primary];
+      power.textContent = "PWR " + gear.power;
+      missile.textContent = "M  " + secondaryNames[gear.secondary] +
+        (gear.secondary === 2
+          ? " ×" + gear.robots
+          : game.missile > 0
+          ? " " + game.missile.toFixed(1) + "s"
+          : "");
+      if (game.done && game.hp) overlay("CLEAR", "RETRY [R]");
+    }
+    gain.textContent =
+      started && !paused && game.hp > 0 && game.gear.messageUntil > game.time
+        ? game.gear.message
+        : "";
+    hint.hidden = !started || paused || game.deathTime < 0;
+    if (!hint.hidden) {
+      hint.textContent = game.waiting
+        ? "SPACE  /  CONTINUE   ·   " + game.lives +
+          (game.lives === 1 ? " LIFE" : " LIVES") + " LEFT"
+        : "SPACE  /  PLAY AGAIN";
     }
     const district = Math.min(
       cities.length - 1,

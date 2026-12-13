@@ -614,6 +614,10 @@ fn bankPart(p:vec3f,a:f32)->vec3f{
  let falling=piece.w>=16.;
  let descent=select(0.,fract(piece.w)/.9,falling);
  var color=vec4f(colors[u32(piece.w)%16u]*select(select(.42,.71,sun>0.),1.,sun>.5),1.);
+ if(piece.w>=32.){
+   let pt=motion.xy+vec2f(v.x-.23*v.z,-v.y-.42*v.z);
+   return Out(vec4f((pt-vec2f(300.,450.))*vec2f(1./300.,-1./450.),.055-v.z*.0006,1.),color);
+ }
  var depth=.185+.21*descent-v.z*.001;
  if(i>=36u){
  p+=vec2f(15.,20.)*(1.-descent);

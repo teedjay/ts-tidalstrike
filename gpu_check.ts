@@ -201,6 +201,32 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
     if (bangs !== 2 || frozen.some((value, i) => value !== repeated[i])) {
       throw Error("Impact replayed or missing " + bangs);
     }
+    // Verify actual extruded lettering and all three special effects.
+    const demo = new Game(3700);
+    demo.time = 3;
+    demo.y = 700;
+    demo.enemies = [];
+    demo.gear.drops.push({ kind: "primary", x: 140, y: 352, age: 0 });
+    demo.effects.explode({ x: 140, y: 352 });
+    for (let secondary = 0; secondary < 3; secondary++) {
+      demo.gear.secondary = secondary;
+      demo.gear.primary = secondary + 1;
+      demo.missile = 0;
+      for (let i = 0; i < 100; i++) {
+        demo.step(1 / 120, new Set(["Space", "KeyM"]));
+      }
+      draw(demo);
+    }
+    Object.assign(game, demo, { hp: 0, lives: 2, deathTime: .3 });
+    const nine = await capture(300);
+    game.deathTime = 1.3;
+    const eight = await capture(300);
+    game.lives = 0;
+    const over = await capture(300);
+    if (
+      nine.filter((p, i) => p !== eight[i]).length < 500 ||
+      eight.filter((p, i) => p !== over[i]).length < 3000
+    ) throw Error("Missing countdown or game over text");
     const error = await device.popErrorScope();
     if (error) throw Error(error.message);
     const fraction = left.filter((pixel, i) => pixel !== right[i]).length /

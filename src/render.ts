@@ -1,3 +1,5 @@
+import { arcadeText } from "./arcade.ts";
+import { robotPose } from "./loadout.ts";
 import { rounds } from "./projectiles.ts";
 import { residents } from "./residents.ts";
 import { landmarks } from "./landmarks.ts";
@@ -9,7 +11,7 @@ import { waveModels } from "./wave_models.ts";
 import { fighterBlocks } from "./fighter.ts";
 import { enemyBlocks } from "./enemies.ts";
 import { cityBlocks } from "./city.ts";
-import { feel, type Game } from "./game.ts";
+import { feel, type Game, isRound } from "./game.ts";
 import { pipelines } from "./shader.ts";
 export async function renderer(canvas: HTMLCanvasElement) {
   const adapter = await navigator.gpu?.requestAdapter();
@@ -58,6 +60,10 @@ export async function createScene(
     });
   const waveBuffer = device.createBuffer({
     size: 262144,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  const letters = device.createBuffer({
+    size: 65536,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   const waveCamera = device.createBindGroup({
@@ -517,7 +523,7 @@ export async function createScene(
         puff(0x401f35, 15);
         poly(0x9e4032, -13, -5, -4, -14, 8, -9, 1, -2);
         poly(0xff970d, -12, 7, -1, 0, 6, 1, 2, 4);
-      } else if (s.kind !== "laser" && s.kind !== "rocket") {
+      } else if (isRound(s.kind)) {
         const { radius: r, rim, core, tail } = rounds[s.kind];
         const pulse = .5 + .5 * Math.sin(s.life * 13);
         const dir = Math.atan2(s.vx, -s.vy);
@@ -544,6 +550,28 @@ export async function createScene(
         disk(rim, r);
         disk(core, r * (.64 + .11 * pulse));
         disk(white, r * .4);
+      } else if (s.kind === "bomb") {
+        puff(0x66ffc337, 24);
+        puff(0x16152b, 14);
+        puff(0xff8d22, 11);
+        puff(0x321d42, 8);
+        gem(white, 4 + Math.sin(g.time * 25) * 2, 6);
+      } else if (
+        s.kind === "bullet" || s.kind === "bot" || s.kind === "seeker"
+      ) {
+        const color = s.kind === "bullet"
+          ? 0xffda46
+          : s.kind === "bot"
+          ? 0x4affea
+          : 0x78ff83;
+        gem(tint(color, .37), 7, 17);
+        box(color, 3.4, 7);
+        box(white, 1.6, 5, 0, -2);
+      } else if (s.kind === "beam") {
+        gem(0x688b42ff, 13, 56);
+        box(0xd470ff, 6, 36);
+        box(0x72ffff, 4, 36);
+        box(white, 2, 36);
       } else if (s.kind === "laser") {
         gem(0x6600faff, 6, 22);
         box(0x39ffff, 2, 11);
@@ -558,6 +586,74 @@ export async function createScene(
       set(p.x, p.y);
       gem(p.life > .32 ? white : p.life > .15 ? 0xffc338 : orange, p.life * 10);
     }
+    // Drops are painted above the blast so their symbols remain legible.
+    for (const p of g.gear.drops) {
+      const t = g.time + Math.max(0, g.deathTime);
+      const y = p.y + 4 * Math.sin(t * 5 + p.x);
+      const medal = p.kind === "medal";
+      const color = medal
+        ? 0xffca32
+        : p.kind === "power"
+        ? 0x61ff76
+        : p.kind === "primary"
+        ? 0x4cffff
+        : 0xff87e9;
+      const s = medal ? 12 : p.kind === "power" ? 14 : 18;
+      set(p.x, y);
+      puff(tint(color, .24 + .08 * Math.sin(t * 9)), s * 1.55);
+      if (medal) {
+        set(p.x, y, .53 + .47 * Math.abs(Math.cos(t * 5 + p.x)), 1);
+        puff(0x491832, 14);
+        puff(0xff8a10, 12);
+        puff(0xfff072, 10);
+        puff(0xffaf09, 8);
+        gem(white, 4, 7);
+      } else {
+        puff(0x141331, s + 2);
+        puff(color, s);
+        puff(0x092136, s - 3);
+        if (p.kind === "power") {
+          box(color, 8, 2.5);
+          box(color, 2.5, 8);
+        } else {
+          const rows = p.kind === "primary"
+            ? [30, 17, 30, 16, 16]
+            : p.kind === "robot"
+            ? [30, 17, 30, 18, 17]
+            : [17, 27, 21, 17, 17];
+          for (let i = 0; i < 5; i++) {
+            for (let j = 0; j < 5; j++) {
+              if (rows[i] & (16 >> j)) {
+                box(color, 1.9, 1.9, (j - 2) * 3.7, (i - 2) * 3.7);
+              }
+            }
+          }
+        }
+      }
+      const shine = Math.max(0, Math.cos(t * 6 + p.x));
+      set(p.x + s * .68, y - s * .66, shine);
+      gem(white, 2, 10);
+      gem(white, 9, 2);
+    }
+    for (let i = 0; i < g.gear.robots; i++) {
+      const r = robotPose(g, i);
+      set(r.x, r.y, 1, 1, r.angle);
+      puff(0x503affff, 20);
+      box(0x11162b, 11, 10);
+      for (const k of [-1, 1]) {
+        box(0x1d4268, 5, 8, k * 11, 2);
+        box(0xffab22, 3, 6, k * 12, 0);
+        box(0x77fcff, 2, 3 + 2 * Math.sin(g.time * 28), k * 10, 10);
+      }
+      box(white, 9, 8);
+      box(0x123251, 8, 4, 0, -3);
+      box(0x3cffff, 5, 2, 0, -4);
+      box(0x65afff, 4, 2, 0, 5);
+    }
+    if (g.deathTime >= 0) {
+      set(offset + 300, 450);
+      box(0x97041127, 380, 560);
+    }
     device.queue.writeBuffer(
       frame,
       0,
@@ -569,14 +665,15 @@ export async function createScene(
       0,
       new Float32Array([g.eyeX - offset, offset, zoom, 0]),
     );
+    const bomb = g.loopTime ? undefined : g.bombWave;
     device.queue.writeBuffer(
       surge,
       0,
       new Float32Array([
-        g.x,
-        g.distance - g.y,
-        progress,
-        g.loopTime ? feel.loopRadius : 0,
+        bomb?.x ?? g.x,
+        g.distance - (bomb?.y ?? g.y),
+        bomb ? bomb.age / .7 : progress,
+        g.loopTime ? feel.loopRadius : bomb?.radius ?? 0,
       ]),
     );
     const encoder = device.createCommandEncoder();
@@ -595,7 +692,7 @@ export async function createScene(
     });
     pass.setPipeline(sea);
     pass.setBindGroup(0, group);
-    pass.draw(g.loopTime ? 96 * 144 * 6 : 3);
+    pass.draw(g.loopTime || bomb ? 96 * 144 * 6 : 3);
     if (g.distance > 3300 && g.distance < tourStart + 1100) {
       pass.setPipeline(mountains);
       pass.setBindGroup(0, terrain);
@@ -642,6 +739,14 @@ export async function createScene(
       pass.setBindGroup(0, flight);
       pass.setVertexBuffer(0, hull);
       pass.draw(36, parts.length / 8);
+    }
+    if (g.deathTime >= 0) {
+      const text = arcadeText(g);
+      device.queue.writeBuffer(letters, 0, text);
+      pass.setPipeline(wave);
+      pass.setBindGroup(0, waveCamera);
+      pass.setVertexBuffer(0, letters);
+      pass.draw(36, text.length / 12);
     }
     pass.end();
     device.queue.submit([encoder.finish()]);

@@ -1,3 +1,4 @@
+import { guide, Loadout } from "./loadout.ts";
 import { projectile, type Round, rounds } from "./projectiles.ts";
 import { advanceCrashes, type Crash, crash } from "./crashes.ts";
 import {
@@ -16,9 +17,8 @@ export const feel = {
   speed: 355,
   response: 14,
   scroll: 95,
-  fire: .095,
-  missile: 1.35,
   intro: 1.65,
+  countdown: 9,
   loop: 1.15,
   loopRadius: 250,
   loopCooldown: 2.6,
@@ -36,7 +36,22 @@ export type Enemy = Point & {
   heading: number;
   wake: number;
 };
-type Shot = Body & { kind: "laser" | "rocket" | Round | "rock" };
+export type Shot = Body & {
+  kind:
+    | "bullet"
+    | "seeker"
+    | "bot"
+    | "laser"
+    | "beam"
+    | "bomb"
+    | "rocket"
+    | Round
+    | "rock";
+  damage?: number;
+};
+export function isRound(kind: Shot["kind"]): kind is Round {
+  return kind in rounds;
+}
 export const lengthOfRoute = tourEnd;
 export class Game {
   readonly lakeSeed = Math.random();
@@ -54,8 +69,55 @@ export class Game {
   missile = 0;
   loopTime = 0;
   loopCooldown = 0;
+  gear = new Loadout();
+  lives = 3;
+  deathTime = -1;
+  bombWave?: Point & { age: number; radius: number };
+  get waiting() {
+    return this.deathTime >= 0 && this.lives > 0;
+  }
+  private loseLife() {
+    this.lives--;
+    this.deathTime = 0;
+    this.shots = [];
+    this.bombWave = undefined;
+    this.gear.scatter(this);
+    this.effects.explode(this, 1.3);
+    this.sound(230, 24, .74);
+  }
+  resumeLife() {
+    if (!this.waiting) return;
+    this.deathTime = -1;
+    this.hp = 5;
+    this.shield = 3;
+    this.vx = this.vy = 0;
+    this.fire = this.missile = this.loopCooldown = 0;
+    this.sound(240, 1100, .45);
+  }
+  private detonate(s: Shot) {
+    const radius = 120 + (this.gear.power - 1) * 16;
+    this.bombWave = { x: s.x, y: s.y, age: 0, radius };
+    this.effects.explode(s, .85);
+    this.sound(200, 24, .65);
+    for (const e of this.enemies) {
+      if (e.hp > 0 && e.y >= 0 && Math.hypot(e.x - s.x, e.y - s.y) <= radius) {
+        e.hp = 0;
+        this.destroy(e, true);
+      }
+    }
+    for (const other of this.shots) {
+      if (
+        (isRound(other.kind) || other.kind === "rock") &&
+        Math.hypot(other.x - s.x, other.y - s.y) <= radius
+      ) other.life = 0;
+    }
+    s.life = 0;
+  }
   dodge() {
-    if (this.done || this.time < feel.intro || this.loopCooldown > 0) return;
+    if (
+      this.hp <= 0 || this.done || this.time < feel.intro ||
+      this.loopCooldown > 0
+    ) return;
     this.loopTime = feel.loop;
     this.vy = Math.max(0, this.vy);
     this.loopCooldown = feel.loopCooldown;
@@ -64,6 +126,7 @@ export class Game {
   }
   private destroy(e: Enemy, loop = false) {
     this.score += 100;
+    this.gear.drop(e);
     const falling = crash(e, this.distance, this.time, loop);
     this.crashes.push(falling);
     if (falling.duration) {
@@ -81,10 +144,7 @@ export class Game {
   private sweepLoop() {
     // Convert every shot to a short-lived visual before any collision tests.
     for (const s of this.shots) {
-      const round =
-        s.kind === "laser" || s.kind === "rocket" || s.kind === "rock"
-          ? undefined
-          : rounds[s.kind];
+      const round = isRound(s.kind) ? rounds[s.kind] : undefined;
       const r = round?.radius ?? (s.kind === "rock" ? 19 : 7);
       this.effects.emit(
         "dissolve",
@@ -226,7 +286,7 @@ export class Game {
       .5;
   }
   get done() {
-    return this.hp <= 0 || this.distance >= lengthOfRoute;
+    return this.lives === 0 || (this.hp > 0 && this.distance >= lengthOfRoute);
   }
   burst(p: Point, n: number) {
     for (let i = 0; i < n; i++) {
@@ -241,7 +301,18 @@ export class Game {
     }
   }
   step(dt: number, keys: Set<string>) {
+    if (this.deathTime >= 0) {
+      this.deathTime += dt;
+      this.effects.step(dt, 0);
+      if (this.waiting && this.deathTime >= feel.countdown) this.resumeLife();
+      return;
+    }
     if (this.done) return;
+    if (this.bombWave) {
+      this.bombWave.age += dt;
+      this.bombWave.y += dt * feel.scroll;
+      if (this.bombWave.age >= .7) this.bombWave = undefined;
+    }
     this.time += dt;
     const previousDistance = this.distance;
     this.distance += feel.scroll * dt;
@@ -268,32 +339,8 @@ export class Game {
       this.vy += (dy * speed - this.vy) * gain;
       this.x = Math.max(-120, Math.min(720, this.x + this.vx * dt));
       this.y = Math.max(50, Math.min(855, this.y + this.vy * dt));
-      if (!this.loopTime && keys.has("Space") && this.fire <= 0) {
-        this.fire = feel.fire;
-        this.sound(770, 190, .075);
-        for (const side of [-12, 12]) {
-          this.shots.push({
-            kind: "laser",
-            x: this.x + side,
-            y: this.y - 12,
-            vx: 0,
-            vy: -900,
-            life: 1.1,
-          });
-        }
-      }
-      if (!this.loopTime && keys.has("KeyM") && this.missile <= 0) {
-        this.missile = feel.missile;
-        this.sound(110, 580, .32);
-        this.shots.push({
-          kind: "rocket",
-          x: this.x,
-          y: this.y - 30,
-          vx: 0,
-          vy: -570,
-          life: 1.8,
-        });
-      }
+      this.gear.update(this, dt);
+      if (!this.loopTime) this.gear.fire(this, dt, keys);
     }
     for (const e of this.enemies) {
       if (e.lane) {
@@ -426,23 +473,18 @@ export class Game {
     }
     if (this.loopTime > 0) this.sweepLoop();
     for (const s of this.shots) {
-      if (s.kind === "rocket") {
-        let closest = Infinity;
-        for (const e of this.enemies) {
-          const d = Math.hypot(e.x - s.x, e.y - s.y);
-          if (
-            e.hp > 0 && e.y >= 0 && e.y < s.y &&
-            Math.abs(e.x - this.cameraX - 300) < 300 && d < closest
-          ) {
-            closest = d;
-            s.vx = 570 * (e.x - s.x) / d;
-            s.vy = 570 * (e.y - s.y) / d;
-          }
-        }
-      }
+      if (s.life <= 0) continue;
+      if (s.kind === "rocket" || s.kind === "seeker") guide(this, s);
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
+      if (s.kind === "bomb") {
+        if (s.y <= 225) {
+          s.y = Math.max(25, s.y);
+          this.detonate(s);
+        }
+        continue;
+      }
       if (
         (s.kind === "rock" || s.kind === "shell") &&
         Math.floor(s.life * 24) !== Math.floor((s.life + dt) * 24)
@@ -457,7 +499,7 @@ export class Game {
           s.kind === "shell" ? 7 : 19,
         );
       }
-      if (s.kind !== "laser" && s.kind !== "rocket") {
+      if (s.kind === "rock" || isRound(s.kind)) {
         if (
           !this.loopTime && this.shield <= 0 &&
           Math.hypot(s.x - this.x, s.y - this.y) <
@@ -468,19 +510,30 @@ export class Game {
           s.life = 0;
           this.burst(this, 24);
           this.sound(140, 28, .34);
+          if (!this.hp) {
+            this.loseLife();
+            break;
+          }
         }
         continue;
       }
       for (const e of this.enemies) {
         if (
           e.hp <= 0 || e.y < 0 ||
-          Math.hypot(e.x - s.x, e.y - s.y) >
+          Math.hypot(
+              e.x - s.x,
+              Math.max(
+                0,
+                Math.abs(e.y - s.y) -
+                  (s.kind === "beam" ? 36 : s.kind === "laser" ? 9 : 0),
+              ),
+            ) >
             (e.lane ? stats[e.lane.kind].radius : 24)
         ) {
           continue;
         }
         s.life = 0;
-        e.hp -= s.kind === "rocket" ? 10 : 1;
+        e.hp -= s.damage ?? (s.kind === "rocket" ? 10 : 1);
         e.flash = .06;
         this.burst(s, 4);
         if (e.hp <= 0) this.destroy(e);
