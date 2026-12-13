@@ -92,12 +92,20 @@ Deno.test("Engine mix follows passing aircraft and stays quiet across swarms", (
   const mix = engineMix(g);
   let sum = 0;
   for (const [family, m] of mix) {
-    sum += m.level;
+    sum += m.level ** 2;
     const data = engineWave(family, rate);
     const rms = Math.sqrt(data.reduce((s, x) => s + x * x, 0) / rate);
-    if (!(rms > .05 && rms < .6)) throw Error(family);
+    if (!(Math.abs(rms - .044) < .0001)) throw Error(family);
   }
-  if (mix.size !== 7 || sum > .085001) throw Error("Swarm volume");
+  if (mix.size !== 7 || Math.abs(Math.sqrt(sum) - .75) > .00001) {
+    throw Error("Swarm volume");
+  }
+  for (const volume of [0, .25, 1]) {
+    const levels = [...engineMix(g, volume).values()].map((m) => m.level);
+    if (Math.abs(Math.hypot(...levels) - volume) > .00001) {
+      throw Error("Enemy slider");
+    }
+  }
   g.hp = 0;
   if (engineMix(g).size) throw Error("Engines during countdown");
 });
