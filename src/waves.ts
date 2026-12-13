@@ -1,5 +1,10 @@
-import { cityStarts } from "./tour.ts";
-export type WaveKind =
+import { cityLength, cityStarts, tourStart } from "./tour.ts";
+import {
+  type Helicopter,
+  helicopterPosition,
+  helicopterWaves,
+} from "./helicopters.ts";
+type FixedRoute =
   | "prop"
   | "jet"
   | "tractor"
@@ -12,8 +17,15 @@ export type WaveKind =
   | "skiPlane"
   | "kayak"
   | "cutter";
-export type Lane = { kind: WaveKind; x: number; entry: number; slot: number };
+export type Lane =
+  | { kind: FixedRoute; x: number; entry: number; slot: number }
+  | Helicopter;
+export type WaveKind = Lane["kind"];
 export const stats = {
+  scout: { hp: 2, radius: 17 },
+  wasp: { hp: 3, radius: 19 },
+  gunship: { hp: 13, radius: 31 },
+  tandem: { hp: 21, radius: 38 },
   jeep: { hp: 5, speed: 154, radius: 25, reload: 3 },
   bike: { hp: 2, speed: 218, radius: 18, reload: 3.7 },
   snowmobile: { hp: 3, speed: 195, radius: 21, reload: 3.8 },
@@ -114,7 +126,7 @@ export function waves() {
     }
   }
   for (const [i, start] of cityStarts.entries()) {
-    for (let flight = 0; flight < 5; flight++) {
+    for (const flight of [1, 2, 4]) {
       const jet = (flight + i) % 2 === 1;
       const width = jet ? 1 : 2;
       for (let slot = -width; slot <= width; slot++) {
@@ -127,7 +139,7 @@ export function waves() {
       }
     }
   }
-  return lanes;
+  return lanes.concat(helicopterWaves());
 }
 // Pose shared by the driver animation and the cartoon projectile.
 export function farmerPose(
@@ -143,12 +155,26 @@ export function farmerPose(
 export function maneuver(lane: Lane, distance: number, scroll: number) {
   const { entry, kind, slot } = lane;
   const t = (distance - entry) / scroll;
-  const speed = stats[kind].speed;
+  if ("pattern" in lane) {
+    return { ...helicopterPosition(lane, t), heading: 0, roll: 0 };
+  }
+  const speed = stats[lane.kind].speed;
   let x = lane.x, y = t * speed, heading = 0, roll = 0;
-  if (kind === "prop" || kind === "skiPlane") {
+  if (kind === "jet" && entry >= tourStart) {
+    // Converge from the edges and peel back out on either side of the leader.
+    const phase = Math.max(0, t - 1);
+    const sign = Math.floor((entry - tourStart) / cityLength) % 2 ? 1 : -1;
+    x = 300 + slot * (82 + 126 * (t - 1) ** 2) + sign * phase * phase * 42;
+    heading = Math.atan((slot * 252 * (t - 1) + sign * phase * 84) / speed);
+  } else if (kind === "prop" || kind === "skiPlane") {
     const phase = t + Math.abs(slot) * 28 / scroll;
     x += 52 * Math.sin(phase * 1.65);
-    heading = Math.atan(86 * Math.cos(phase * 1.65) / speed);
+    let lateral = 86 * Math.cos(phase * 1.65);
+    if (entry >= tourStart) {
+      x += slot * 28 * Math.cos(t * 1.9);
+      lateral -= slot * 53.2 * Math.sin(t * 1.9);
+    }
+    heading = Math.atan(lateral / speed);
     if (
       slot !== 0 &&
       (kind === "skiPlane" || (entry < 2800 ? slot % 2 !== 0 : slot % 2 === 0))

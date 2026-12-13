@@ -269,3 +269,51 @@ Deno.test("each city has bounded 3D scenery and playable aircraft waves", () => 
     }
   }
 });
+
+import {
+  helicopterPosition,
+  helicopterWaves,
+  patterns,
+  volley,
+} from "./src/helicopters.ts";
+Deno.test("helicopters hover, strafe in both directions, reverse and depart", () => {
+  const flights = helicopterWaves();
+  for (const [name, { count, duration }] of Object.entries(patterns)) {
+    const first = flights.find((h) => h.pattern === name)!;
+    const group = flights.filter((h) => h.entry === first.entry);
+    if (group.length !== count) throw Error(name + " size");
+    const moves = new Set<string>();
+    for (const h of group) {
+      let p = helicopterPosition(h, 0), hold = 0, fired = 0;
+      for (let step = 1; step < duration * 120; step++) {
+        const t = step / 120, q = helicopterPosition(h, t);
+        if (p.x > 15 && p.x < 585 && p.y > 30 && p.y < 815) {
+          if (q.x > p.x) moves.add("right");
+          if (q.x < p.x) moves.add("left");
+          if (q.y > p.y) moves.add("down");
+          if (q.y < p.y) moves.add("up");
+          hold = p.x === q.x && p.y === q.y ? hold + 1 : 0;
+          if (hold > 30) moves.add("hover");
+          fired += volley(h, (step - 1) / 120, t).length;
+        }
+        p = q;
+      }
+      if (!fired || helicopterPosition(h, duration).y < 960) {
+        throw Error(name + " incomplete");
+      }
+    }
+    if (moves.size !== 5) throw Error(name + " missing movement " + [...moves]);
+  }
+});
+Deno.test("helicopter salvos are independent of the simulation step", () => {
+  for (const h of helicopterWaves()) {
+    const shots = (hz: number) => {
+      let count = 0;
+      for (let i = 1; i <= hz * 9; i++) {
+        count += volley(h, (i - 1) / hz, i / hz).length;
+      }
+      return count;
+    };
+    if (shots(60) !== shots(120)) throw Error("inconsistent fire");
+  }
+});

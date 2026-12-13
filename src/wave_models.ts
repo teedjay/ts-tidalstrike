@@ -10,7 +10,9 @@ const ink = 0,
   cream = 7,
   orange = 8,
   violet = 9,
-  skin = 10;
+  skin = 10,
+  olive = 12,
+  army = 13;
 export function waveModels(g: Game) {
   const data: number[] = [];
   for (const e of g.enemies) {
@@ -50,6 +52,95 @@ export function waveModels(g: Game) {
       for (const side of sides) part(side * 10, -2, 14, 5, 14, 6, color);
     };
     switch (e.lane.kind) {
+      case "scout":
+      case "wasp":
+      case "gunship":
+      case "tandem": {
+        const big = e.kind === "gunship" || e.kind === "tandem";
+        const slot = e.lane.slot;
+        const twin = e.kind === "tandem", wasp = e.kind === "wasp";
+        const paint = twin ? olive : big ? army : wasp ? gold : red;
+        const scale = twin ? 1.08 : big ? 1 : wasp ? .59 : .51;
+        const piece = (
+          x: number,
+          y: number,
+          z: number,
+          w: number,
+          d: number,
+          h: number,
+          color: number,
+          rotation = 0,
+        ) => {
+          const c = Math.cos(rotation), s = Math.sin(rotation);
+          part(
+            (x * c + y * s) * scale,
+            (-x * s + y * c) * scale,
+            z * scale,
+            w * scale,
+            d * scale,
+            h * scale,
+            color,
+            0,
+            e.heading + rotation,
+          );
+        };
+        // The cabin follows the target while the rotors turn about their own hubs.
+        const rotor = (y: number, z: number, r: number, direction: number) => {
+          const a = (g.time * (big ? 15 : 23) + slot) * direction;
+          for (let blade = 0; blade < (big ? 2 : 1); blade++) {
+            const spin = a + blade * Math.PI / 2;
+            const stick = (u: number, len: number, color: number) => {
+              piece(
+                u * Math.cos(spin),
+                y + u * Math.sin(spin),
+                z,
+                len,
+                4,
+                2,
+                color,
+                spin,
+              );
+            };
+            stick(0, 2 * r, ink);
+            for (const s of sides) stick(s * (r + 5), 10, big ? gold : white);
+          }
+          piece(0, y, z + 2, 9, 9, 4, slate);
+          piece(0, y, z + 5, 5, 5, 3, gold);
+        };
+        const bob = 1.7 * Math.sin(g.time * 6 + e.lane.slot);
+        piece(0, 0, 5, 39, twin ? 82 : 55, 19, ink);
+        piece(0, 0, 12, 34, twin ? 76 : 50, 15, paint);
+        const nose = twin ? -34 : -22;
+        piece(0, nose, 9, 30, 21, 15, ink);
+        piece(0, nose, 17, 25, 14, 6, cyan);
+        piece(0, nose, 21, 4, 15, 3, ink);
+        piece(-7, nose + 3, 21, 7, 3, 3, white);
+        for (const s of sides) {
+          piece(s * 20, 0, 2, 4, 46, 4, slate);
+          if (big || wasp) {
+            piece(s * 24, 1, 7, 26, 12, 7, ink);
+            piece(s * 31, 0, 11, 12, twin ? 50 : 28, 11, paint);
+            piece(s * 31, twin ? -22 : -10, 17, 10, 8, 3, orange);
+          }
+          if (big) {
+            piece(s * 10, 10, 20, 9, 20, 8, olive);
+            piece(s * 10, 17, 24, 8, 6, 4, ink);
+          }
+        }
+        if (twin) {
+          piece(0, 32, 18, 28, 12, 5, orange);
+          rotor(-29, 29 + bob, 45, 1);
+          rotor(31, 35 + bob, 45, -1);
+        } else {
+          piece(0, 39, 7, 11, 42, 9, ink);
+          piece(0, 39, 12, 7, 42, 6, paint);
+          piece(0, 53, 13, 30, 7, 4, paint);
+          piece(0, 59, 17, 22, 4, 4, white, g.time * 27);
+          piece(0, 59, 20, 6, 6, 4, red);
+          rotor(0, 29 + bob, wasp ? 45 : 50, 1);
+        }
+        break;
+      }
       case "jeep": {
         part(0, 0, 3, 42, 63, 12, ink);
         part(0, 0, 10, 37, 58, 9, green);
@@ -306,7 +397,7 @@ fn bankPart(p:vec3f,a:f32)->vec3f{
  let yaw=motion.z;
  let xy=mat2x2f(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*v.xy;
  var p=motion.xy+xy*vec2f(1.,-1.)-vec2f(camera.y,0.);
- let colors=array<vec3f,12>(vec3f(.045,.04,.11),vec3f(.25,.32,.46),vec3f(1.),vec3f(1.,.12,.08),vec3f(1.,.83,.11),vec3f(.19,.75,.19),vec3f(.12,.92,1.),vec3f(1.,.89,.62),vec3f(1.,.45,.05),vec3f(.61,.26,.92),vec3f(1.,.65,.38),vec3f(.65,.44,.31));
+ let colors=array<vec3f,14>(vec3f(.045,.04,.11),vec3f(.25,.32,.46),vec3f(1.),vec3f(1.,.12,.08),vec3f(1.,.83,.11),vec3f(.19,.75,.19),vec3f(.12,.92,1.),vec3f(1.,.89,.62),vec3f(1.,.45,.05),vec3f(.61,.26,.92),vec3f(1.,.65,.38),vec3f(.65,.44,.31),vec3f(.59,.64,.26),vec3f(.25,.42,.21));
  let normals=array<vec3f,6>(vec3f(0,-1,0),vec3f(0,1,0),vec3f(-1,0,0),vec3f(1,0,0),vec3f(0,0,1),vec3f(0,0,-1));
  let normal=bankPart(normals[idx/6u],motion.w+size.w);
  let sun=dot(normal,vec3f(-.42,.38,.8));

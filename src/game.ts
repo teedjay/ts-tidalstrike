@@ -6,6 +6,7 @@ import {
   type WaveKind,
   waves,
 } from "./waves.ts";
+import { helicopterPosition, volley } from "./helicopters.ts";
 import { tourEnd } from "./tour.ts";
 import { Effects, vent } from "./effects.ts";
 import { fleet, position, type Route } from "./fleet.ts";
@@ -189,6 +190,7 @@ export class Game {
   step(dt: number, keys: Set<string>) {
     if (this.done) return;
     this.time += dt;
+    const previousDistance = this.distance;
     this.distance += feel.scroll * dt;
     this.effects.step(dt, feel.scroll);
     this.volcano(dt);
@@ -242,6 +244,41 @@ export class Game {
     for (const e of this.enemies) {
       if (e.lane) {
         if (this.distance < e.lane.entry - 140) continue;
+        if ("pattern" in e.lane) {
+          const h = e.lane, t = (this.distance - h.entry) / feel.scroll;
+          const pose = helicopterPosition(h, t);
+          const dx = pose.x - e.x;
+          e.x = pose.x;
+          e.y = pose.y;
+          e.roll = Math.max(-.32, Math.min(.32, dx / (dt * 1350)));
+          e.heading = Math.atan2(this.x - e.x, this.y - e.y);
+          e.flash -= dt;
+          if (
+            this.time >= feel.intro && e.y > 30 && e.y < 815 &&
+            Math.abs(e.x - this.cameraX - 300) < 278 &&
+            Math.hypot(this.x - e.x, this.y - e.y) > 95
+          ) {
+            const heavy = e.kind === "tandem" || e.kind === "gunship";
+            for (
+              const offset of volley(
+                h,
+                (previousDistance - h.entry) / feel.scroll,
+                t,
+              )
+            ) {
+              const a = e.heading + offset, speed = heavy ? 212 : 168;
+              this.shots.push({
+                kind: heavy && offset === 0 ? "shell" : "red",
+                x: e.x,
+                y: e.y,
+                vx: Math.sin(a) * speed,
+                vy: Math.cos(a) * speed,
+                life: 5,
+              });
+            }
+          }
+          continue;
+        }
         Object.assign(e, maneuver(e.lane, this.distance, feel.scroll));
         if (
           (e.kind === "jeep" || e.kind === "bike" || e.kind === "snowmobile") &&
@@ -326,7 +363,7 @@ export class Game {
             life: 5,
           });
         }
-        e.delay = e.lane
+        e.delay = e.lane && !("pattern" in e.lane)
           ? stats[e.lane.kind].reload
           : e.route?.hull === "skiff"
           ? 4
@@ -394,8 +431,10 @@ export class Game {
           this.score += 100;
           this.effects.explode(
             e,
-            e.kind === "airship"
+            e.kind === "airship" || e.kind === "tandem"
               ? 1.45
+              : e.kind === "scout" || e.kind === "wasp"
+              ? .64
               : e.route?.hull === "catamaran"
               ? 1.28
               : 1,

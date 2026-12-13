@@ -99,6 +99,12 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       const [start, seconds] of [
         [0, 2.57],
         [0, 7.3],
+        [0, 4.85],
+        [1300, 4],
+        [2480, 3.9],
+        [3490, 3.9],
+        [4470, 4.45],
+        [6300, 4.4],
         [2220, 3.5],
         [3260, 4.2],
         [4410, 5.5],
