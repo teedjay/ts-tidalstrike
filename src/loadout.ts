@@ -10,8 +10,16 @@ export type Pickup = Point & {
   kind: Prize;
   age: number;
   recovery?: number;
-  target?: Point;
+  target?: Point & { speed: number };
 };
+export const recoveryLifetime = 12;
+export function recoveryOpacity(age: number) {
+  const remaining = recoveryLifetime - age;
+  if (remaining >= 4) return 1;
+  if (remaining <= 0) return 0;
+  if (remaining < 1.5) return remaining / 1.5;
+  return .62 + .38 * Math.cos((4 - remaining) * Math.PI * 4);
+}
 export function enemySize(e: Enemy) {
   return e.lane
     ? stats[e.lane.kind].radius
@@ -130,29 +138,41 @@ export class Loadout {
         });
       }
     }
-    // Pick distinct destinations in the viewport, even for a corner death.
-    const targets: Point[] = [];
-    for (let x = g.cameraX + 48; x <= g.cameraX + 552; x += 72) {
-      for (let y = 85; y <= 820; y += 72) {
-        const distance = Math.hypot(x - g.x, y - g.y);
-        if (distance >= 190 && distance <= 420) targets.push({ x, y });
-      }
-    }
-    for (const p of missing) {
-      const [target] = targets.splice(
-        Math.floor(Math.random() * targets.length),
-        1,
+    if (!missing.length) return;
+    // Divide the available arc evenly. Near an edge, fan back into the viewport.
+    const rays = [];
+    for (let i = 0; i < 180; i++) {
+      const a = i * Math.PI / 90, dx = Math.cos(a), dy = Math.sin(a);
+      const reach = Math.min(
+        420,
+        dx === 0
+          ? Infinity
+          : ((dx > 0 ? g.cameraX + 566 : g.cameraX + 34) - g.x) / dx,
+        dy === 0 ? Infinity : ((dy > 0 ? 804 : 68) - g.y) / dy,
       );
-      p.target = target;
-      p.x += .32 * (target.x - g.x);
-      p.y += .32 * (target.y - g.y);
+      if (reach >= 200) rays.push({ dx, dy, reach });
+    }
+    const phase = Math.random() * rays.length;
+    for (const [i, p] of missing.entries()) {
+      const { dx, dy, reach } = rays[
+        Math.floor((phase + i * rays.length / missing.length) % rays.length)
+      ];
+      const distance = 200 +
+        (reach - 200) * (.2 + .4 * (i % 2) + Math.random() * .4);
+      p.target = {
+        x: g.x + dx * distance,
+        y: g.y + dy * distance,
+        speed: .24 + Math.random() * .32,
+      };
+      p.x += dx * 64;
+      p.y += dy * 64;
       this.drops.push(p);
     }
   }
   driftRecovery(dt: number) {
-    const step = 1 - Math.exp(-dt * .26);
     for (const p of this.drops) {
       if (!p.target) continue;
+      const step = 1 - Math.exp(-dt * p.target.speed);
       p.x += (p.target.x - p.x) * step;
       p.y += (p.target.y - p.y) * step;
     }
@@ -211,6 +231,7 @@ export class Loadout {
     this.driftRecovery(dt);
     this.drops = this.drops.filter((p) => {
       p.age += dt;
+      if (p.recovery && p.age >= recoveryLifetime) return false;
       const dx = g.x - p.x, dy = g.y - p.y, r = Math.hypot(dx, dy);
       if (p.recovery && p.age < .2) return true;
       if (r < 33) {

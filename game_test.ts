@@ -669,7 +669,13 @@ Deno.test("Loop dissolves every shot and burns enemies entering its radius once"
   if (!g.shots.length) throw Error("Fire did not resume after landing");
 });
 
-import { guide, robotLimit, robotPose } from "./src/loadout.ts";
+import {
+  guide,
+  recoveryLifetime,
+  recoveryOpacity,
+  robotLimit,
+  robotPose,
+} from "./src/loadout.ts";
 import { arcadeText } from "./src/arcade.ts";
 Deno.test("Drops award medals, shared power and both weapon paths in order", () => {
   const g = new Game();
@@ -1111,5 +1117,38 @@ Deno.test("Hits drain power and unwind weapon upgrades in reverse order", () => 
   check(0, 0, 5);
   if (g.gear.best.primary !== 1 || g.gear.best.secondary !== 1) {
     throw Error("Lost recovery checkpoint");
+  }
+});
+
+Deno.test("Recovery fans out at varied speeds, flashes and expires only during play", () => {
+  const g = new Game();
+  Object.assign(g, { time: 2, y: 450, hp: 1, enemies: [] });
+  Object.assign(g.gear, { primary: 3, secondary: 2, power: 5, robots: 6 });
+  g.shots.push({ kind: "red", x: g.x, y: g.y, vx: 0, vy: 0, life: 1 });
+  run(g, 1 / 120);
+  const drops = g.gear.drops;
+  const quadrants = new Set(
+    drops.map((p) => Number(p.x > g.x) + 2 * Number(p.y > g.y)),
+  );
+  if (
+    quadrants.size !== 4 || new Set(drops.map((p) => p.target?.speed)).size < 2
+  ) throw Error("Missing radial spread");
+  run(g, 8);
+  if (drops.some((p) => p.age !== 0)) {
+    throw Error("Countdown consumed recovery time");
+  }
+  g.resumeLife();
+  run(g, recoveryLifetime - 1);
+  if (
+    g.gear.drops.length !== 15 || recoveryOpacity(8.25) >= recoveryOpacity(8) ||
+    recoveryOpacity(11.5) >= recoveryOpacity(11)
+  ) throw Error("Warning or fade missing");
+  g.x = drops[0].x;
+  g.y = drops[0].y;
+  run(g, .05);
+  if (!g.gear.primary) throw Error("Cannot collect during fade");
+  run(g, 1);
+  if (g.gear.drops.some((p) => p.recovery)) {
+    throw Error("Expired pickups remained");
   }
 });

@@ -1,7 +1,7 @@
 import { cloudCount, snowCount } from "./weather.ts";
 import { createScreenEffects } from "./tsunami.ts";
 import { arcadeText } from "./arcade.ts";
-import { robotPose } from "./loadout.ts";
+import { recoveryOpacity, robotPose } from "./loadout.ts";
 import { rounds } from "./projectiles.ts";
 import { residents } from "./residents.ts";
 import { landmarks } from "./landmarks.ts";
@@ -628,6 +628,8 @@ export async function createScene(
     }
     // Drops are painted above the blast so their symbols remain legible.
     for (const p of g.gear.drops) {
+      const opacity = p.recovery ? recoveryOpacity(p.age) : 1;
+      const ink = (rgb: number) => tint(rgb, opacity);
       const t = g.time + Math.max(0, g.deathTime);
       const y = p.y + 4 * Math.sin(t * 5 + p.x);
       const medal = p.kind === "medal";
@@ -640,21 +642,21 @@ export async function createScene(
         : 0xff87e9;
       const s = medal ? 12 : p.kind === "power" ? 14 : 18;
       set(p.x, y);
-      puff(tint(color, .24 + .08 * Math.sin(t * 9)), s * 1.55);
+      puff(tint(color, opacity * (.24 + .08 * Math.sin(t * 9))), s * 1.55);
       if (medal) {
         set(p.x, y, .53 + .47 * Math.abs(Math.cos(t * 5 + p.x)), 1);
         puff(0x491832, 14);
         puff(0xff8a10, 12);
         puff(0xfff072, 10);
         puff(0xffaf09, 8);
-        gem(white, 4, 7);
+        gem(ink(white), 4, 7);
       } else {
-        puff(0x141331, s + 2);
-        puff(color, s);
-        puff(0x092136, s - 3);
+        puff(ink(0x141331), s + 2);
+        puff(ink(color), s);
+        puff(ink(0x092136), s - 3);
         if (p.kind === "power") {
-          box(color, 8, 2.5);
-          box(color, 2.5, 8);
+          box(ink(color), 8, 2.5);
+          box(ink(color), 2.5, 8);
         } else {
           const rows = p.kind === "primary"
             ? [30, 17, 30, 16, 16]
@@ -664,7 +666,7 @@ export async function createScene(
           for (let i = 0; i < 5; i++) {
             for (let j = 0; j < 5; j++) {
               if (rows[i] & (16 >> j)) {
-                box(color, 1.9, 1.9, (j - 2) * 3.7, (i - 2) * 3.7);
+                box(ink(color), 1.9, 1.9, (j - 2) * 3.7, (i - 2) * 3.7);
               }
             }
           }
@@ -672,8 +674,8 @@ export async function createScene(
       }
       const shine = Math.max(0, Math.cos(t * 6 + p.x));
       set(p.x + s * .68, y - s * .66, shine);
-      gem(white, 2, 10);
-      gem(white, 9, 2);
+      gem(ink(white), 2, 10);
+      gem(ink(white), 9, 2);
     }
     for (let i = 0; i < g.gear.robots; i++) {
       const r = robotPose(g, i);
