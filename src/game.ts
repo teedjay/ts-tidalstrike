@@ -1,3 +1,4 @@
+import type { Cue } from "./audio.ts";
 import { enemySize, guide, Loadout, robotPose } from "./loadout.ts";
 import { projectile, type Round, rounds } from "./projectiles.ts";
 import { advanceCrashes, type Crash, crash } from "./crashes.ts";
@@ -84,8 +85,7 @@ export class Game {
     this.tsunamiTime = feel.tsunami;
     this.missile = feel.tsunami + .25;
     this.bombWave = undefined;
-    this.sound(74, 370, .77);
-    this.sound(330, 42, 1.1);
+    this.sound("tsunami", feel.tsunami);
   }
   deathTime = -1;
   bombWave?: Point & { age: number; radius: number };
@@ -96,7 +96,7 @@ export class Game {
     this.hp--;
     this.shield = duration;
     this.burst(this, 24);
-    this.sound(140, 28, .34);
+    if (this.hp) this.sound("hurt");
     if (!this.hp) this.loseLife();
   }
   private loseLife() {
@@ -106,7 +106,7 @@ export class Game {
     this.bombWave = undefined;
     this.gear.scatter(this);
     this.effects.breakApart(this);
-    this.sound(230, 24, .74);
+    this.sound("death", 3.1);
   }
   resumeLife() {
     if (!this.waiting) return;
@@ -115,13 +115,13 @@ export class Game {
     this.shield = 3;
     this.vx = this.vy = 0;
     this.fire = this.missile = this.loopCooldown = 0;
-    this.sound(240, 1100, .45);
+    this.sound("respawn");
   }
   private detonate(s: Shot) {
     const radius = 120 + (this.gear.power - 1) * 16;
     this.bombWave = { x: s.x, y: s.y, age: 0, radius };
     this.effects.explode(s, .85);
-    this.sound(200, 24, .65);
+    this.sound("ripple", feel.bombDuration);
     for (const e of this.enemies) {
       if (e.hp > 0 && e.y >= 0 && Math.hypot(e.x - s.x, e.y - s.y) <= radius) {
         e.hp = 0;
@@ -145,7 +145,7 @@ export class Game {
     this.vy = Math.max(0, this.vy);
     this.loopCooldown = feel.loopCooldown;
     this.sweepLoop();
-    this.sound(170, 930, feel.loop * .48);
+    this.sound("loop", feel.loop);
   }
   private destroy(e: Enemy, loop = false) {
     this.score += 100;
@@ -154,13 +154,11 @@ export class Game {
     this.crashes.push(falling);
     if (falling.duration) {
       this.effects.emit("flash", e.x, e.y, 0, 0, .18, 42);
-      if (!loop) this.sound(550, 62, falling.duration);
+      if (!loop) this.sound("fall", falling.duration);
     } else {
-      this.effects.explode(
-        e,
-        e.kind === "scout" || e.kind === "wasp" ? .64 : 1,
-      );
-      if (!loop) this.sound(230, 24, .45);
+      const scale = e.kind === "scout" || e.kind === "wasp" ? .64 : 1;
+      this.effects.explode(e, scale);
+      this.sound("blast", scale);
     }
   }
 
@@ -199,7 +197,6 @@ export class Game {
   private sweepLoop() {
     for (const s of this.shots) this.dissolve(s);
     this.shots.length = 0;
-    const count = this.enemies.length;
     this.enemies = this.enemies.filter((e) => {
       if (
         e.y < 0 || e.y > 900 ||
@@ -208,7 +205,6 @@ export class Game {
       this.destroy(e, true);
       return false;
     });
-    if (count !== this.enemies.length) this.sound(226, 44, .33);
   }
   crashes: Crash[] = [];
   enemies: Enemy[] = [];
@@ -256,7 +252,7 @@ export class Game {
     if (active && this.eruption < 2 && y >= 340 + this.eruption * 320) {
       this.eruption++;
       this.effects.explode(origin, 1.35);
-      this.sound(116, 22, .8);
+      this.sound("blast", 1.35);
       for (let i = 0; i < 12; i++) {
         const a = i * Math.PI / 6 + this.eruption * .29, v = 130 + i % 3 * 42;
         this.shots.push({
@@ -269,7 +265,7 @@ export class Game {
       }
     }
   }
-  sound: (hz: number, end: number, duration: number) => void = () => {};
+  sound: (cue: Cue, amount?: number) => void = () => {};
   constructor(startDistance = 0) {
     this.distance = startDistance;
     const add = (kind: "gun" | "tank", x: number, d: number) =>
@@ -362,9 +358,6 @@ export class Game {
     this.volcano(dt);
     this.shield -= dt;
     this.loopCooldown = Math.max(0, this.loopCooldown - dt);
-    if (
-      this.loopTime > feel.loop * .5 && this.loopTime - dt <= feel.loop * .5
-    ) this.sound(930, 130, feel.loop * .5);
     const airborne = this.loopTime > 0;
     this.loopTime = Math.max(0, this.loopTime - dt);
     this.fire -= dt;

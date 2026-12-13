@@ -252,7 +252,7 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
     }
     const frozen = await capture(300);
     const repeated = await capture(300);
-    if (bangs !== 2 || frozen.some((value, i) => value !== repeated[i])) {
+    if (bangs !== 1 || frozen.some((value, i) => value !== repeated[i])) {
       throw Error("Impact replayed or missing " + bangs);
     }
     // Verify actual extruded lettering and all three special effects.
@@ -272,6 +272,8 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       draw(demo);
     }
     Object.assign(game, demo, { hp: 0, lives: 2, deathTime: .3 });
+    game.effects.breakApart(game);
+    for (let i = 0; i < 36; i++) game.effects.step(1 / 120, 0);
     const nine = await capture(300);
     game.deathTime = 1.3;
     const eight = await capture(300);

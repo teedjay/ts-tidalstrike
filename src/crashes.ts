@@ -171,8 +171,7 @@ export function advanceCrashes(g: Game, dt: number, scroll: number) {
     }
     if (before < c.duration && t === 1) {
       g.effects.explode(c, 1.95 * c.size);
-      g.sound(94, 18, .91);
-      g.sound(232, 27, .4);
+      g.sound("blast", 1.95 * c.size);
     }
     const wreck = t === 1;
     // Stagger the two ends of the largest hulls after the main flash.
@@ -192,7 +191,7 @@ export function advanceCrashes(g: Game, dt: number, scroll: number) {
             g.effects.emit("fire", x, y, vx, vy, .32, 26);
           }
         }
-        g.sound(135, 32, .28);
+        g.sound("blast", .76);
       }
     }
     const rate = wreck ? 2.5 + c.haze * 6 + c.heat * 4 : 26;

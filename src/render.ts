@@ -420,8 +420,7 @@ export async function createScene(
           age < Math.min(.12, g.time - previousTime) &&
           Math.abs(x - offset - 300) < 300 && screenY > 0 && screenY < 900
         ) {
-          g.sound(375, 36, .24);
-          g.sound(1080, 125, .095);
+          g.sound("bumper");
         }
       },
     );

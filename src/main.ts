@@ -1,3 +1,4 @@
+import { ArcadeAudio } from "./audio.ts";
 import { primaryNames } from "./loadout.ts";
 import { cities, cityLength, cityStarts, tourStart } from "./tour.ts";
 import { Game } from "./game.ts";
@@ -20,22 +21,8 @@ const score = document.querySelector("#score")!,
 let game = new Game(),
   started = false,
   paused = false,
-  audio: AudioContext | undefined;
+  audio: ArcadeAudio | undefined;
 const keys = new Set<string>();
-function sound(hz: number, end: number, duration: number) {
-  if (!audio) return;
-  const osc = audio.createOscillator(),
-    gain = audio.createGain(),
-    now = audio.currentTime;
-  osc.type = "triangle";
-  osc.frequency.value = hz;
-  osc.frequency.exponentialRampToValueAtTime(end, now + duration);
-  gain.gain.value = .085;
-  gain.gain.exponentialRampToValueAtTime(.001, now + duration);
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(now + duration);
-}
 function overlay(label: string, action: string) {
   panel.hidden = false;
   title.textContent = label;
@@ -43,11 +30,11 @@ function overlay(label: string, action: string) {
 }
 function play(reset = false, startDistance = 0) {
   if (button.disabled) return;
-  audio ??= new AudioContext();
-  void audio.resume();
+  audio ??= new ArcadeAudio();
+  void audio.context.resume();
   if (reset || !started || game.done) {
     game = new Game(startDistance);
-    game.sound = sound;
+    game.sound = audio.play;
   }
   paused = false;
   started = true;
@@ -58,6 +45,7 @@ function pause() {
   keys.clear();
   if (started && !game.done) {
     paused = true;
+    void audio?.context.suspend();
     overlay("PAUSED", "RESUME [P]");
   }
 }

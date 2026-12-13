@@ -155,11 +155,7 @@ export class Loadout {
     g.burst(p, 7);
     if (g.time < this.chime) return;
     this.chime = g.time + .065;
-    g.sound(
-      p.kind === "medal" ? 950 : 510,
-      p.kind === "medal" ? 1600 : 1350,
-      .16,
-    );
+    g.sound(p.kind === "medal" ? "medal" : "upgrade");
   }
   update(g: Game, dt: number) {
     this.drops = this.drops.filter((p) => {
@@ -185,7 +181,7 @@ export class Loadout {
     const firing = keys.has("Space") && g.fire <= 0;
     if (firing) {
       g.fire = .095 - (this.power - 1) * .006;
-      g.sound(770 + this.primary * 100, 190, .075);
+      g.sound(guns[this.primary]);
       for (const side of [-12, 12]) {
         g.shots.push({
           kind: guns[this.primary],
@@ -204,7 +200,7 @@ export class Loadout {
         if (this.robots < robotLimit) {
           this.robots++;
           this.message = "ROBOT ×" + this.robots;
-          g.sound(430, 1250, .3);
+          g.sound("deploy");
           g.missile = .86 * cooldown;
         } else {
           g.launchTsunami();
@@ -216,7 +212,7 @@ export class Loadout {
         this.remember();
       } else {
         g.missile = 1.35 * cooldown;
-        g.sound(110, 580, .32);
+        g.sound(this.secondary ? "bomb" : "rocket");
         g.shots.push({
           kind: this.secondary ? "bomb" : "rocket",
           x: g.x,
@@ -232,6 +228,7 @@ export class Loadout {
     this.robotTimer -= dt;
     if (firing && this.robots && this.robotTimer <= 0) {
       this.robotTimer = .18 - this.power * .014;
+      g.sound("bot");
       for (let i = 0; i < this.robots; i++) {
         const { x, y, dx, dy } = robotPose(g, i);
         g.shots.push({
