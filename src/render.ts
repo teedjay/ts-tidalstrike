@@ -677,12 +677,9 @@ export async function createScene(
     );
     device.queue.writeBuffer(buffer, 0, data, 0, index);
     const bomb = g.loopTime ? undefined : g.bombWave;
-    const shake = !shakeEnabled
-      ? 1
-      : g.loopTime
-      ? Math.min(1, progress / .94)
-      : bomb
-      ? Math.min(1, bomb.age / .38)
+    const waveProgress = bomb ? bomb.age / feel.bombDuration : progress;
+    const shake = shakeEnabled && (g.loopTime || bomb)
+      ? Math.min(1, waveProgress / .94)
       : 1;
     device.queue.writeBuffer(
       camera,
@@ -698,7 +695,7 @@ export async function createScene(
         sweeping ? [offset, g.distance, g.tsunamiFront, -1] : [
           bomb?.x ?? g.x,
           g.distance - (bomb?.y ?? g.y),
-          bomb ? bomb.age / .7 : progress,
+          waveProgress,
           g.loopTime ? feel.loopRadius : bomb?.radius ?? 0,
         ],
       ),

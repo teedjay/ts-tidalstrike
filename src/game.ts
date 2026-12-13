@@ -20,6 +20,7 @@ export const feel = {
   intro: 1.65,
   countdown: 9,
   loop: 1.7,
+  bombDuration: .7,
   crashShield: 3,
   crashDamage: 7,
   loopRadius: 250,
@@ -351,7 +352,7 @@ export class Game {
     if (this.bombWave) {
       this.bombWave.age += dt;
       this.bombWave.y += dt * feel.scroll;
-      if (this.bombWave.age >= .7) this.bombWave = undefined;
+      if (this.bombWave.age >= feel.bombDuration) this.bombWave = undefined;
     }
     this.time += dt;
     const previousDistance = this.distance;

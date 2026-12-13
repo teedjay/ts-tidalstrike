@@ -144,6 +144,16 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
     const preBomb = await capture(300);
     game.bombWave = { x: 300, y: 225, age: .04, radius: 120 };
     const blast = await capture(300);
+    for (const fraction of [.84, .96]) {
+      game.bombWave.age = feel.bombDuration * fraction;
+      const moving = await capture(300), fixed = await capture(300, false);
+      const changes = moving.slice(-width * 70).filter((pixel, i) =>
+        pixel !== fixed[fixed.length - width * 70 + i]
+      ).length;
+      if (fraction === .84 ? changes < width * 15 : changes !== 0) {
+        throw Error("Bomb shake timing at " + fraction);
+      }
+    }
     game.bombWave = undefined;
     let shifted = 0;
     for (let i = preBomb.length - width * 70; i < preBomb.length; i++) {
