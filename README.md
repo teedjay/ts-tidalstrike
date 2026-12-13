@@ -49,10 +49,11 @@ power level 5. Large enemies drop cyan **P** and pink **M** upgrades.
   of the screen. At the final upgrade, press **M** to deploy one robot and
   return to missiles. Upgrade again or collect pink **R** badges to build a
   fleet of up to six. Each robot moves in and out independently as it orbits and
-  fires outward only when you fire with **Space**. With all six deployed, the
-  final **M** upgrade becomes a tsunami. It sweeps from bottom left to top
-  right, clearing enemies and shots across the screen. You keep the robots and
-  return to homing missiles.
+  fires outward only when you fire with **Space**. Robots always intercept enemy
+  bullets on contact, even while idle. With all six deployed, the final **M**
+  upgrade becomes a tsunami. It sweeps from bottom left to top right, clearing
+  enemies and shots across the screen. You keep the robots and return to homing
+  missiles.
 
 You start with three lives and five hull points per life. After losing a life,
 press **Space** to continue immediately or wait for the nine-second countdown.

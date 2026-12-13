@@ -1,4 +1,4 @@
-import { guide, Loadout } from "./loadout.ts";
+import { guide, Loadout, robotPose } from "./loadout.ts";
 import { projectile, type Round, rounds } from "./projectiles.ts";
 import { advanceCrashes, type Crash, crash } from "./crashes.ts";
 import {
@@ -504,12 +504,24 @@ export class Game {
     }
     if (this.loopTime > 0) this.sweepLoop();
     if (this.tsunamiTime > 0) this.sweepTsunami(dt);
+    const guards = Array.from(
+      { length: this.gear.robots },
+      (_, i) => robotPose(this, i),
+    );
     for (const s of this.shots) {
       if (s.life <= 0) continue;
       if (s.kind === "rocket" || s.kind === "seeker") guide(this, s);
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
+      if (guards.length && isRound(s.kind)) {
+        const reach = 15 + rounds[s.kind].radius;
+        if (guards.some((r) => Math.hypot(s.x - r.x, s.y - r.y) <= reach)) {
+          this.dissolve(s);
+          s.life = 0;
+          continue;
+        }
+      }
       if (s.kind === "bomb") {
         if (s.y <= 225) {
           s.y = Math.max(25, s.y);

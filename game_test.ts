@@ -910,3 +910,29 @@ Deno.test("Robots only fire alongside a primary volley and stop on release", () 
   run(g, .5);
   if (g.shots.length) throw Error("Fired after release");
 });
+
+Deno.test("Orbiting robots intercept enemy rounds on contact even without firing", () => {
+  for (const fire of [false, true]) {
+    const g = new Game();
+    g.enemies = [];
+    run(g, 2);
+    g.gear.robots = 3;
+    const r = robotPose(g, 2);
+    for (const kind of Object.keys(rounds) as Round[]) {
+      g.shots.push({ kind, x: r.x, y: r.y, vx: 0, vy: 180, life: 2 });
+    }
+    g.shots.push({ kind: "red", x: r.x + 44, y: r.y, vx: 0, vy: 0, life: 2 });
+    run(g, 1 / 120, ...(fire ? ["Space"] : []));
+    const remaining = g.shots.filter((s) => s.kind in rounds);
+    if (remaining.length !== 1 || remaining[0].x !== r.x + 44 || g.hp !== 5) {
+      throw Error("Interception range");
+    }
+    if (g.shots.filter((s) => s.kind === "bot").length !== (fire ? 3 : 0)) {
+      throw Error("Robot fire changed");
+    }
+    if (
+      g.effects.particles.filter((p) => p.kind === "dissolve").length !==
+        Object.keys(rounds).length
+    ) throw Error("Missing intercept effect");
+  }
+});
