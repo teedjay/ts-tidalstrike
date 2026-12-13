@@ -24,7 +24,7 @@ export const rate = 24000;
 export function synth(cue: Cue, amount = 1) {
   const blast = cue === "blast" || cue === "death";
   const duration = blast
-    ? .15 + .46 * amount
+    ? .24 + .54 * amount
     : cue === "loop" || cue === "ripple" || cue === "tsunami" || cue === "fall"
     ? amount
     : ({
@@ -84,6 +84,12 @@ export function synth(cue: Cue, amount = 1) {
       hz *= slide;
     }
   }
+  // Fast impact followed by a sustained low fundamental and its octave.
+  function boom(gain: number, pitch = 72) {
+    voice("sine", 184, 55, .45 * gain, 0, .17, 1.4);
+    voice("sine", pitch, 36, .44 * gain, .025, .975, 1.35);
+    voice("triangle", pitch * 2, 72, .22 * gain, .025, .85, 1.65);
+  }
   switch (cue) {
     case "bullet":
       voice("pulse", 890, 120, .21);
@@ -138,7 +144,7 @@ export function synth(cue: Cue, amount = 1) {
     case "death": {
       const size = Math.min(amount, 3.1), gain = .62 + .26 * size;
       voice("noise", 7300, 90, .68 * gain, 0, 1, 1.4);
-      voice("sine", 265 / Math.sqrt(size), 31, .32 * gain, 0, 1, 2.6);
+      boom(gain, 82 - 7 * size);
       voice("saw", 124, 27, .16 * gain);
       // Stagger secondary detonations across the tail of larger blasts.
       for (let i = 0; i < Math.floor(size * 2.5); i++) {
@@ -155,7 +161,7 @@ export function synth(cue: Cue, amount = 1) {
     }
     case "loop":
       voice("noise", 4200, 240, .52, 0, .28);
-      voice("sine", 185, 35, .36, 0, .36);
+      boom(.74);
       for (const f of [1, 1.025]) {
         voice("triangle", 110 * f, 810 * f, .1, 0, .5, .42);
         voice("triangle", 810 * f, 75 * f, .1, .5, .5, .65);
@@ -164,7 +170,7 @@ export function synth(cue: Cue, amount = 1) {
       break;
     case "ripple":
       voice("noise", 6800, 105, .65);
-      voice("sine", 235, 31, .36);
+      boom(.94);
       for (let i = 0; i < 5; i++) {
         voice("triangle", 580 - i * 74, 79, .18 - i * .02, .14 * i, .4, 1);
       }
