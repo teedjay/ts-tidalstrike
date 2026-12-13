@@ -963,3 +963,23 @@ Deno.test("Ramming hits both once and shields against contact and shots", () => 
     throw Error("Second impact");
   }
 });
+
+Deno.test("Death scatters burning ship parts during the countdown", () => {
+  const g = new Game();
+  g.time = 2;
+  g.hp = 1;
+  g.y = 450;
+  g.enemies = [];
+  g.shots = [{ kind: "red", x: g.x, y: g.y, vx: 0, vy: 0, life: 1 }];
+  run(g, .3);
+  const parts = g.effects.particles.filter((p) => p.kind === "shard");
+  const quadrants = new Set(
+    parts.map((p) => Number(p.x > g.x) + 2 * Number(p.y > g.y)),
+  );
+  if (
+    !g.waiting || quadrants.size !== 4 ||
+    !g.effects.particles.some((p) => p.kind === "trail")
+  ) throw Error("Missing burning debris");
+  run(g, 2.5);
+  if (g.effects.particles.length) throw Error("Lingering debris");
+});

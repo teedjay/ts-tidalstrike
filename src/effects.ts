@@ -1,6 +1,7 @@
 import type { Point } from "./game.ts";
 
 type Effect =
+  | "shard"
   | "dissolve"
   | "dust"
   | "powder"
@@ -99,11 +100,51 @@ export class Effects {
       );
     }
   }
+  breakApart(p: Point) {
+    this.explode(p, 3.1);
+    for (let i = 0; i < 20; i++) {
+      const angle = (i + Math.random() * .6) * Math.PI / 10;
+      const speed = 260 + Math.random() * 430;
+      this.emit(
+        "shard",
+        p.x,
+        p.y,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        1 + Math.random() * .7,
+        5 + Math.random() * 8,
+        i,
+      );
+    }
+  }
   step(dt: number, scroll: number) {
     for (const p of this.particles) {
       p.life -= dt;
       p.x += p.vx * dt;
       p.y += (p.vy + scroll) * dt;
+      if (p.kind === "shard") {
+        const age = p.total - p.life;
+        p.vx *= 1 - dt;
+        p.vy += (230 - p.vy) * dt;
+        const r = p.size * Math.min(1, p.life * 3);
+        if (
+          p.life > 0 && Math.floor(age * 24) !== Math.floor((age - dt) * 24)
+        ) {
+          this.emit("trail", p.x, p.y, 0, -26, .18, r);
+          if (Math.floor(age * 24) % 2 === 0) {
+            this.emit("smoke", p.x, p.y, 0, -45, .55, r * 1.5, p.tone % 2);
+            this.emit(
+              "spark",
+              p.x,
+              p.y,
+              Math.random() * 160 - 80,
+              -110,
+              .34,
+              2,
+            );
+          }
+        }
+      }
       if (p.kind === "spark" || p.kind === "lava") p.vy += 260 * dt;
       if (p.kind === "fire" || p.kind === "spark") {
         p.vx *= 1 - 1.6 * dt;

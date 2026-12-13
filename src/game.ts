@@ -105,7 +105,7 @@ export class Game {
     this.shots = [];
     this.bombWave = undefined;
     this.gear.scatter(this);
-    this.effects.explode(this, 1.3);
+    this.effects.breakApart(this);
     this.sound(230, 24, .74);
   }
   resumeLife() {

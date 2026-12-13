@@ -528,6 +528,31 @@ export async function createScene(
           gem(tint(0xfffa95, t), r * 2, r * .58);
       }
     }
+    // Keep tumbling wing panels and engine pods in front of their exhaust.
+    for (const p of g.effects.particles) {
+      if (p.kind !== "shard") continue;
+      const age = p.total - p.life, r = p.size * Math.min(1, p.life * 3);
+      set(p.x, p.y, r, r, Math.atan2(p.vy, p.vx));
+      poly(0xff510c, -2.6 - .6 * Math.sin(age * 45), 0, 0, -.65, 0, .65);
+      gem(0xffef76, 1.5, .45);
+      set(
+        p.x,
+        p.y,
+        r,
+        r * (.35 + .65 * Math.abs(Math.cos(age * 7 + p.tone))),
+        p.tone + age * (p.tone % 2 ? 9 : -12),
+      );
+      if (p.tone % 3) {
+        poly(0x101833, -1.3, -.8, 1.3, .12, .8, .8, -1.3, .8);
+        poly(0xe7f4ff, -1, -.52, 1, .24, .68, .58, -1, .58);
+        box(p.tone % 2 ? 0xf33620 : 0x2566c2, .22, .35, -.64, .15);
+      } else {
+        box(0x121532, 1, .66);
+        box(0x5378ae, .78, .44);
+        box(0xc5faff, .58, .12, 0, -.22);
+        box(0xff9822, .18, .44, -.82);
+      }
+    }
     for (const s of g.shots) {
       set(s.x, s.y, 1, 1, Math.atan2(s.vx, -s.vy));
       if (s.kind === "rock") {
