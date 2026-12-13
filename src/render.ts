@@ -291,8 +291,8 @@ export async function createScene(
     const pitch = progress * Math.PI * 2;
     const lift = (1 - Math.cos(pitch)) * .5;
     zoom = 1 - .16 * lift;
-    const visible = g.hp > 0 &&
-      (g.loopTime > 0 || g.shield <= 0 || Math.floor(g.time * 14) % 2 === 1);
+    const visible = g.hp > 0;
+    const flash = g.shield > 0 && Math.ceil(g.shield * 10) % 2 === 0 ? 1 : 0;
     const entry = 2 * Math.max(0, 1 - g.time / feel.intro) ** 2;
     const bank = .54 * g.vx / feel.speed + .32 * Math.sin(pitch);
     // Pull the camera back around the midpoint of the playfield. Ease the
@@ -304,7 +304,7 @@ export async function createScene(
     device.queue.writeBuffer(
       pose,
       0,
-      new Float32Array([cx, cy, pitch, bank, scale, 0, 0, 0]),
+      new Float32Array([cx, cy, pitch, bank, scale, flash, 0, 0]),
     );
     for (const p of g.effects.particles) {
       if (p.kind === "dust" || p.kind === "powder") {
@@ -676,8 +676,11 @@ export async function createScene(
       new Float32Array([g.distance, g.time, canvas.width, canvas.height]),
     );
     device.queue.writeBuffer(buffer, 0, data, 0, index);
+    const bomb = g.loopTime ? undefined : g.bombWave;
     const shake = g.loopTime
       ? Math.min(1, (feel.loop - g.loopTime) / shakeDuration)
+      : bomb
+      ? Math.min(1, bomb.age / .38)
       : 1;
     device.queue.writeBuffer(
       camera,
@@ -686,7 +689,6 @@ export async function createScene(
     );
     const sweeping = g.tsunamiTime > 0;
     const composite = sweeping || shake < 1;
-    const bomb = g.loopTime ? undefined : g.bombWave;
     device.queue.writeBuffer(
       surge,
       0,

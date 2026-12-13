@@ -1,4 +1,4 @@
-import { guide, Loadout, robotPose } from "./loadout.ts";
+import { enemySize, guide, Loadout, robotPose } from "./loadout.ts";
 import { projectile, type Round, rounds } from "./projectiles.ts";
 import { advanceCrashes, type Crash, crash } from "./crashes.ts";
 import {
@@ -19,7 +19,9 @@ export const feel = {
   scroll: 95,
   intro: 1.65,
   countdown: 9,
-  loop: 1.15,
+  loop: 1.7,
+  crashShield: 3,
+  crashDamage: 7,
   loopRadius: 250,
   tsunami: 1,
   loopCooldown: 2.6,
@@ -88,6 +90,13 @@ export class Game {
   bombWave?: Point & { age: number; radius: number };
   get waiting() {
     return this.deathTime >= 0 && this.lives > 0;
+  }
+  private hurt(duration: number) {
+    this.hp--;
+    this.shield = duration;
+    this.burst(this, 24);
+    this.sound(140, 28, .34);
+    if (!this.hp) this.loseLife();
   }
   private loseLife() {
     this.lives--;
@@ -504,6 +513,21 @@ export class Game {
     }
     if (this.loopTime > 0) this.sweepLoop();
     if (this.tsunamiTime > 0) this.sweepTsunami(dt);
+    if (
+      this.time >= feel.intro && !this.loopTime && !this.tsunamiTime &&
+      this.shield <= 0
+    ) {
+      for (const e of this.enemies) {
+        if (
+          e.hp <= 0 || Math.hypot(e.x - this.x, e.y - this.y) > enemySize(e) + 8
+        ) continue;
+        e.hp -= feel.crashDamage;
+        e.flash = .12;
+        if (e.hp <= 0) this.destroy(e);
+        this.hurt(feel.crashShield);
+        break;
+      }
+    }
     const guards = Array.from(
       { length: this.gear.robots },
       (_, i) => robotPose(this, i),
@@ -549,15 +573,9 @@ export class Game {
           Math.hypot(s.x - this.x, s.y - this.y) <
             (s.kind === "rock" ? 29 : 6 + rounds[s.kind].radius)
         ) {
-          this.hp--;
-          this.shield = 1.4;
           s.life = 0;
-          this.burst(this, 24);
-          this.sound(140, 28, .34);
-          if (!this.hp) {
-            this.loseLife();
-            break;
-          }
+          this.hurt(1.4);
+          if (!this.hp) break;
         }
         continue;
       }

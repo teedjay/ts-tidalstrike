@@ -64,7 +64,7 @@ export function fighterBlocks() {
 }
 
 export const fighterShader = `
-struct Pose{center:vec2f,pitch:f32,bank:f32,scale:f32}
+struct Pose{center:vec2f,pitch:f32,bank:f32,scale:f32,flash:f32}
 @group(0) @binding(2) var<uniform> pose:Pose;
 fn orient(v:vec3f)->vec3f{
  let b=pose.bank;let a=pose.pitch;
@@ -85,6 +85,6 @@ fn orient(v:vec3f)->vec3f{
  let ramp=select(select(.38,.68,light>.08),1.,light>.52);
  let palette=array<vec3f,8>(vec3f(.035,.045,.13),vec3f(.12,.29,.62),vec3f(.68,.83,1.),vec3f(1.),vec3f(1.,.19,.075),vec3f(1.,.81,.12),vec3f(.05,.85,1.),vec3f(.49,1.,1.));
  let rgb=palette[u32(color)]*select(ramp,1.,color>=6.);
- return Out(vec4f(xy/vec2f(300.,450.),.09-v.z*.0015,w),vec4f(rgb,1.));
+ return Out(vec4f(xy/vec2f(300.,450.),.09-v.z*.0015,w),vec4f(mix(rgb,vec3f(1.),pose.flash),1.));
 }
 `;

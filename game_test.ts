@@ -936,3 +936,30 @@ Deno.test("Orbiting robots intercept enemy rounds on contact even without firing
     ) throw Error("Missing intercept effect");
   }
 });
+
+Deno.test("Ramming hits both once and shields against contact and shots", () => {
+  const g = new Game();
+  g.time = 2;
+  g.y = 500;
+  const target = {
+    ...g.enemies.find((e) => e.kind === "gun")!,
+    x: g.x,
+    y: g.y,
+    hp: 10,
+    delay: 99,
+  };
+  g.enemies = [target];
+  run(g, 1 / 120);
+  if (g.hp !== 4 || target.hp !== 3 || g.shield !== 3) {
+    throw Error("Impact damage");
+  }
+  run(g, 2.9);
+  target.y = g.y;
+  g.shots.push({ kind: "red", x: g.x, y: g.y, vx: 0, vy: 0, life: .04 });
+  run(g, .06);
+  if (g.hp !== 4 || target.hp !== 3) throw Error("Impact immunity");
+  run(g, .1);
+  if (Number(g.hp) !== 3 || g.enemies.length || g.score !== 100) {
+    throw Error("Second impact");
+  }
+});

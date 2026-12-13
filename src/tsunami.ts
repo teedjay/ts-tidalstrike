@@ -1,5 +1,5 @@
 // Both effects move the finished scene, including aircraft and debris.
-export const shakeDuration = .46;
+export const shakeDuration = .62;
 // The HTML instruments stay still and legible above the playfield.
 const shader = `
 @group(0) @binding(0) var scene:texture_2d<f32>;
@@ -15,7 +15,8 @@ struct ScreenVertex {
  let t=camera.w;
  // A fast kick and damped aftershocks. Crop just enough to hide the edges.
  let decay=1.-t;
- let strength=decay*decay*smoothstep(0.,.045,t);
+ let force=select(1.,2.2,surge.w>200.); // Only the loop has a radius above 200.
+ let strength=force*decay*decay*smoothstep(0.,.045,t);
  let kick=vec2f(7.*sin(33.*t)+3.*sin(61.*t),9.*sin(42.*t)+4.*sin(24.*t));
  let uv=clip*vec2f(.5,-.5)*(1.-.035*strength)+.5+kick*strength/vec2f(600.,900.);
  return ScreenVertex(vec4f(clip,0.,1.),uv);
