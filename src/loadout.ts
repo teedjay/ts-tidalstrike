@@ -182,7 +182,8 @@ export class Loadout {
     });
   }
   fire(g: Game, dt: number, keys: Set<string>) {
-    if (keys.has("Space") && g.fire <= 0) {
+    const firing = keys.has("Space") && g.fire <= 0;
+    if (firing) {
       g.fire = .095 - (this.power - 1) * .006;
       g.sound(770 + this.primary * 100, 190, .075);
       for (const side of [-12, 12]) {
@@ -229,7 +230,7 @@ export class Loadout {
     }
     if (g.tsunamiTime > 0) return;
     this.robotTimer -= dt;
-    if (this.robots && this.robotTimer <= 0) {
+    if (firing && this.robots && this.robotTimer <= 0) {
       this.robotTimer = .18 - this.power * .014;
       for (let i = 0; i < this.robots; i++) {
         const { x, y, dx, dy } = robotPose(g, i);

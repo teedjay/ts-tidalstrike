@@ -705,9 +705,9 @@ Deno.test("Drops award medals, shared power and both weapon paths in order", () 
     !g.shots.some((s) => s.kind === "rocket")
   ) throw Error("Robot deployment must switch back to missiles");
   if (
-    !g.shots.some((s) => s.kind === "bot") || g.gear.primary !== 3 ||
+    g.shots.some((s) => s.kind === "bot") || g.gear.primary !== 3 ||
     g.gear.power !== 2
-  ) throw Error("Lost active equipment");
+  ) throw Error("Unexpected robot fire or lost equipment");
   for (let count = 2; count <= robotLimit; count++) {
     take(big);
     if (Number(g.gear.secondary) !== 1 || g.gear.message !== "BOMB") {
@@ -727,6 +727,7 @@ Deno.test("Drops award medals, shared power and both weapon paths in order", () 
       i > 0 && Math.hypot(p.x - drones[0].x, p.y - drones[0].y) < 60
     )
   ) throw Error("Drone spacing");
+  run(g, 1 / 120, "Space");
   if (
     !g.shots.some((s) =>
       s.kind === "bot" && s.vx * (s.x - g.x) + s.vy * (s.y - g.y) > 0
@@ -821,8 +822,10 @@ Deno.test("Robots pulse independently and fire outward from their moving positio
     !changes.some((d) => d > 10) || !changes.some((d) => d < -10) ||
     changes.some((d) => Math.abs(d) < .01)
   ) throw Error("Synchronized or stationary orbit");
-  g.gear.fire(g, 1 / 120, new Set());
-  for (const [i, s] of g.shots.entries()) {
+  g.gear.fire(g, 1 / 120, new Set(["Space"]));
+  const shots = g.shots.filter((s) => s.kind === "bot");
+  if (shots.length !== robotLimit) throw Error("Missing robot volley");
+  for (const [i, s] of shots.entries()) {
     const p = robotPose(g, i);
     if (s.x !== p.x || s.y !== p.y || s.vx * p.dx + s.vy * p.dy < 649) {
       throw Error("Robot shot misaligned");
@@ -878,9 +881,32 @@ Deno.test("A full fleet upgrades to a diagonal tsunami then returns to missiles"
   if (g.shots.length || g.crashes.length !== 3 || g.gear.drops.length !== 3) {
     throw Error("Screen clear lost rewards");
   }
-  run(g, .4, "KeyM");
+  run(g, .4, "KeyM", "Space");
   if (
     g.tsunamiTime || !g.shots.some((s) => s.kind === "rocket") ||
     !g.shots.some((s) => s.kind === "bot")
   ) throw Error("Missiles and robots did not resume");
+});
+
+Deno.test("Robots only fire alongside a primary volley and stop on release", () => {
+  const g = new Game();
+  g.enemies = [];
+  g.gear.robots = 3;
+  run(g, 2);
+  if (g.shots.length) throw Error("Idle robot fire");
+  let volleys = 0;
+  for (let i = 0; i < 120; i++) {
+    g.shots = [];
+    run(g, 1 / 120, "Space");
+    if (g.shots.some((s) => s.kind === "bot")) {
+      if (!g.shots.some((s) => s.kind === "bullet")) {
+        throw Error("Unpaired robot shot");
+      }
+      volleys++;
+    }
+  }
+  if (volleys < 2) throw Error("Missing sustained fire");
+  g.shots = [];
+  run(g, .5);
+  if (g.shots.length) throw Error("Fired after release");
 });
