@@ -1,5 +1,5 @@
 import { seaLions } from "./sea_lions.ts";
-import { traffic } from "./traffic.ts";
+import { type Impact, traffic } from "./traffic.ts";
 import { campCenter } from "./expedition.ts";
 import { cityStarts } from "./tour.ts";
 
@@ -31,7 +31,12 @@ export type Part = (
 ) => void;
 export type Pose = (x: number, y: number, yaw: number, scale?: number) => Part;
 // Decorative actors use the building pass. Local forward is negative map Y.
-export function residents(distance: number, time: number) {
+export function residents(
+  distance: number,
+  time: number,
+  seed = 0,
+  impact?: Impact,
+) {
   const data: number[] = [];
   const near = (y: number) => distance - y >= -250 && distance - y <= 1200;
   function pose(x: number, y: number, yaw: number, scale = 1) {
@@ -545,6 +550,6 @@ export function residents(distance: number, time: number) {
       p(0, -10, 12, 5, 3, 4, ice);
     }
   }
-  traffic(distance, time, pose);
+  traffic(distance, time, pose, seed, impact);
   return new Float32Array(data);
 }

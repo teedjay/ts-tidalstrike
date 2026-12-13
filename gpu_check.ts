@@ -161,6 +161,28 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       }
       if (changed < 25) throw Error("Still water at " + x + ", " + y);
     }
+    // Traffic regression
+    // A visible bumper impact sounds once, even if the frame is drawn again.
+    let bangs = 0;
+    Object.assign(game, new Game(13000), {
+      trafficSeed: .32,
+      time: 14.5,
+      enemies: [],
+    });
+    game.sound = () => {
+      bangs++;
+    };
+    await capture(300);
+    bangs = 0;
+    for (let n = 1; n <= 6; n++) {
+      game.time = 14.5 + n * .06;
+      await capture(300);
+    }
+    const frozen = await capture(300);
+    const repeated = await capture(300);
+    if (bangs !== 2 || frozen.some((value, i) => value !== repeated[i])) {
+      throw Error("Impact replayed or missing " + bangs);
+    }
     const error = await device.popErrorScope();
     if (error) throw Error(error.message);
     const fraction = left.filter((pixel, i) => pixel !== right[i]).length /

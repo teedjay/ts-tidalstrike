@@ -37,6 +37,7 @@ type Shot = Body & { kind: "laser" | "rocket" | "red" | "rock" | "shell" };
 export const lengthOfRoute = tourEnd;
 export class Game {
   readonly lakeSeed = Math.random();
+  readonly trafficSeed = Math.random();
   time = 0;
   distance = 0;
   x = 300;

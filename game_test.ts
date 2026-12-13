@@ -385,7 +385,7 @@ Deno.test("Each desert and igloo village has activity at its gathering spots", (
 });
 
 import { lionMotion, seaLions } from "./src/sea_lions.ts";
-import { traffic } from "./src/traffic.ts";
+import { cityDrivers, traffic } from "./src/traffic.ts";
 
 Deno.test("Sea lions haul out, leap and stay visible throughout each dive", () => {
   let prev = lionMotion(0), land = false, jump = false, deep = false;
@@ -435,5 +435,45 @@ Deno.test("All four cities carry moving two-way traffic on the correct side", ()
       cars.length < 2 || !cars.some((x, i) => x < later[i]) ||
       !cars.some((x, i) => x > later[i])
     ) throw Error("Stopped traffic");
+  }
+});
+
+Deno.test("City drivers turn smoothly, park, collide and move on", () => {
+  for (let city = 0; city < 4; city++) {
+    const sample = (t: number) => [...cityDrivers(city, t, .32)];
+    let prior = sample(0);
+    let turns = false, park = false, collision = false;
+    for (let frame = 1; frame < 900; frame++) {
+      const time = frame / 20;
+      const now = sample(time);
+      for (const [i, c] of now.entries()) {
+        const last = prior[i];
+        const delta = Math.hypot(c.x - last.x, c.y - last.y);
+        if (!Number.isFinite(delta) || delta > 6 || c.kind !== last.kind) {
+          throw Error("Discontinuous trip " + city + " " + c.id);
+        }
+        if (
+          !c.parked && c.impact < 0 && Math.abs(Math.sin(2 * c.yaw)) > .95 &&
+          delta > 2
+        ) turns = true;
+        if (!park && c.parked && delta < .001) {
+          const later = sample(time + 3)[i];
+          park = Math.hypot(later.x - c.x, later.y - c.y) > 12;
+        }
+        if (!collision && c.impact >= 0 && c.impact < .1) {
+          const follower = now[i + 1];
+          const later = sample(time + 3);
+          collision = Math.hypot(c.x - follower.x, c.y - follower.y) < 24 &&
+            Math.hypot(
+                later[i].x - later[i + 1].x,
+                later[i].y - later[i + 1].y,
+              ) > 35;
+        }
+      }
+      prior = now;
+    }
+    if (!park || !turns || !collision) {
+      throw Error("Missing city activity " + city);
+    }
   }
 });

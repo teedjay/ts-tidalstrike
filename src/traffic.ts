@@ -90,33 +90,195 @@ function vehicle(p: Part, kind: Vehicle, n: number, z = 0) {
   }
 }
 
-// Straight through streets wrap beyond the widest camera view. Each lane
-// shares a speed so the spacing survives a long game or a level shortcut.
-const streets = [
-  [100, 200, 500, 600, 1000, 1400, 1500],
-  [100, 200, 1400, 1500],
-  [800, 900, 1400, 1500],
-  [100, 200, 1000, 1300, 1500],
+// Street centerlines around groups of blocks, excluding rivers and landmark plazas.
+type Block = [number, number, number, number];
+const blocks: Block[][] = [
+  [[0, 200, 400, 500], [500, 200, 600, 600], [0, 1000, 100, 1500], [
+    200,
+    1000,
+    500,
+    1400,
+  ], [600, 1000, 700, 1500]],
+  [[0, 200, 100, 600], [400, 200, 600, 600], [0, 1200, 200, 1500], [
+    300,
+    1400,
+    600,
+    1500,
+  ], [600, 1000, 700, 1300]],
+  [[0, 900, 300, 1500], [500, 900, 600, 1500]],
+  [[0, 200, 100, 600], [500, 200, 600, 600], [0, 1000, 100, 1500], [
+    400,
+    1000,
+    600,
+    1300,
+  ], [200, 1400, 600, 1500]],
 ];
-export function traffic(distance: number, time: number, pose: Pose) {
+const random = (key: number) => {
+  const n = sin(key * 17.317) * 74117.319;
+  return n - Math.floor(n);
+};
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+export type Impact = (x: number, y: number, age: number) => void;
+
+// Start on the south side. The opposing lane traverses the same centerline
+// backwards, with a smaller turning radius on the inside of each corner.
+function lane([left, bottom, right, top]: Block, dir: number, hand: number) {
+  const r = 18 + dir * hand * 6, arc = r * PI / 2;
+  const starts = [[left + 18, bottom + 18], [right - 18, bottom + 18], [
+    right - 18,
+    top - 18,
+  ], [left + 18, top - 18]];
+  const spans = [right - left - 36, top - bottom - 36];
+  const length = 2 * (spans[0] + spans[1]) + 4 * arc;
+  const stops: number[] = [];
+  let base = 0;
+  for (let i = 0; i < 4; i++) {
+    const span = spans[i % 2];
+    for (let s = 32; s < span; s += 100) {
+      const at = dir > 0 ? base + s : length - base - s;
+      if (at > 60 && at < length - 70) stops.push(at);
+    }
+    base += span + arc;
+  }
+  function point(travel: number) {
+    let s = ((travel * dir) % length + length) % length;
+    for (let i = 0; i < 4; i++) {
+      const span = spans[i % 2];
+      if (s <= span + arc || i === 3) {
+        const a = i * PI / 2, b = a + Math.max(0, s - span) / r;
+        const [x, y] = starts[i];
+        return {
+          x: x + cos(a) * Math.min(span, s) + r * sin(b),
+          y: y + sin(a) * Math.min(span, s) - r * cos(b),
+          yaw: b + dir * PI / 2,
+        };
+      }
+      s -= span + arc;
+    }
+    throw Error("Invalid street");
+  }
+  return { length, point, stops };
+}
+const circuits = blocks.map((list, city) =>
+  list.flatMap((block) =>
+    [-1, 1].map((dir) => lane(block, dir, city === 0 ? -1 : 1))
+  )
+);
+
+// Integrate a linear braking ramp, a stationary interval and a matching pull-away.
+function brake(s: number) {
+  const v = Math.max(0, Math.min(28, s + 14));
+  return v * v / 56 + Math.max(0, s - 14);
+}
+function drive(clock: number, stop: number, delay: number) {
+  return clock - brake(clock - stop) + brake(clock - stop - delay);
+}
+const cars: Vehicle[][] = [["cab", "mini"], ["compact", "van"], [
+  "taxi",
+  "sedan",
+], ["micro", "compact"]];
+export function* cityDrivers(city: number, time: number, seed: number) {
+  const hand = city === 0 ? -1 : 1;
+  for (const [i, path] of circuits[city].entries()) {
+    const { length, point, stops } = path;
+    const speed = 68 + (i * 13 + city * 17) % 26;
+    const delay = 156, cycle = length + delay;
+    const slots = Math.floor(cycle / 260);
+    for (let j = 0; j < slots; j++) {
+      const id = city * 1000 + i * 31 + j;
+      const ticks = time * speed + cycle * (j / slots + random(seed + id - j));
+      const lap = Math.floor(ticks / cycle), clock = ticks % cycle;
+      const roll = random(seed + id * 13 + lap * 117);
+      const stop =
+        stops[Math.floor(random(seed + id + lap * 37) * stops.length)];
+      const pair = j === 0;
+      const crash = pair && roll < .56;
+      const parks = !pair && random(id + seed + 81) < .68;
+      const park = parks && roll < .8;
+      const s = park || crash
+        ? drive(clock, stop, delay)
+        : clock * length / cycle;
+      const p = point(s);
+      const age = (clock - stop - 38) / speed;
+      const hit = crash && age >= 0 && age < 1.35;
+      const recoil = hit ? sin(age * 12) * Math.exp(-age * 3) : 0;
+      const pull = park ? clamp(1 - Math.abs(s - stop) / 32) : 0;
+      const shift = hand * 9 * pull * pull * (3 - 2 * pull);
+      const steering = hand * Math.sign(stop - s) * .4 * sin(PI * pull);
+      const kind = pair || parks ? cars[city][id % 2] : fleets[city][id % 6];
+      yield {
+        x: p.x + shift * cos(p.yaw),
+        y: p.y + shift * sin(p.yaw),
+        yaw: p.yaw + steering + .24 * recoil,
+        kind,
+        id,
+        parked: park && pull > .999,
+        impact: hit ? age : -1,
+      };
+      if (pair) {
+        const gap = kind === "mini" || kind === "micro" || kind === "compact"
+          ? 16
+          : 22;
+        const back = point(
+          crash ? drive(clock - 38, stop, delay) - gap : s - gap - 38,
+        );
+        yield {
+          ...back,
+          yaw: back.yaw - .39 * recoil,
+          kind,
+          id: id + 30,
+          parked: false,
+          impact: -1,
+        };
+      }
+    }
+  }
+}
+
+export function traffic(
+  distance: number,
+  time: number,
+  pose: Pose,
+  seed = 0,
+  impact?: Impact,
+) {
   for (const [city, start] of cityStarts.entries()) {
     const d = distance - start;
     if (d < -200 || d > 2750) continue;
     const fleet = fleets[city], hand = city === 0 ? -1 : 1;
-    for (const [row, y] of streets[city].entries()) {
-      if (d - y < -180 || d - y > 1100) continue;
+    for (const car of cityDrivers(city, time, seed)) {
+      const { x, y, yaw, kind, id } = car;
+      if (d - y < -180 || d - y > 1100 || x < -235 || x > 835) continue;
+      const p = pose(x, start + y, yaw, .78);
+      vehicle(p, kind, id);
+      if (car.parked && sin(time * 9) > 0) {
+        for (const k of [-1, 1]) {
+          p(
+            k * 5,
+            10,
+            9,
+            3,
+            3,
+            2,
+            yellow,
+          );
+        }
+      }
+      if (car.impact >= 0) {
+        impact?.(x - 9 * sin(yaw), start + y + 9 * cos(yaw), car.impact);
+      }
+    }
+    // The waterfront boulevard carries through traffic from beyond the map.
+    const y = city === 2 ? 800 : 100;
+    if (d - y >= -180 && d - y <= 1100) {
       for (const dir of [-1, 1]) {
-        const speed = 62 + (row * 21 + dir * 12 + city * 17) % 43;
         for (let j = 0; j < 6; j++) {
           const x = 300 +
-            dir *
-              ((time * speed + row * 127 + dir * 51 + j * 180 + 1080) % 1080 -
-                540);
-          const index = (j + row + dir + 6) % 6;
+            dir * ((time * (83 + dir * 9) + j * 180 + 1080) % 1080 - 540);
           vehicle(
             pose(x, start + y - dir * hand * 6, dir * PI / 2, .8),
-            fleet[index],
-            row + j + city,
+            fleet[j],
+            j + city,
           );
         }
       }

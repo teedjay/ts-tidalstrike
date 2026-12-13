@@ -188,6 +188,62 @@ export async function createScene(
     }
   }
   const white = 0xf2fcff, orange = 0xff5926;
+  const lettering = [
+    "1110 0110 1001 0111 1",
+    "1001 1001 1101 1000 1",
+    "1110 1111 1111 1011 1",
+    "1001 1001 1011 1001 0",
+    "1110 1001 1001 0111 1",
+  ];
+  function bang(cx: number, cy: number, age: number) {
+    // Smoke stays at the bumper while the caption springs out above it.
+    for (let i = 0; i < 5; i++) {
+      const f = (age - i * .078) / .93;
+      if (f < 0 || f > 1) continue;
+      set(cx + Math.sin(i * 7.7) * f * 24, cy - 33 * f);
+      puff(tint(0x303049, .64 * (1 - f)), 6 + 9 * f);
+      puff(tint(0xfff4d9, .9 * (1 - f)), 4 + 8 * f);
+    }
+    if (age > .87) return;
+    const scale = (1 + .3 * Math.sin(age * 21) * Math.exp(-6 * age)) *
+      Math.min(1, (.87 - age) * 6);
+    const top = cy - 22 - age * 23;
+    for (
+      const [color, size] of [[0x28132d, 1], [0xf13b21, .91], [0xffda28, .75]]
+    ) {
+      set(cx, top, size * scale, size * scale, -.13);
+      for (let j = 0; j < 14; j++) {
+        const a = j * Math.PI / 7, b = (j + 1) * Math.PI / 7;
+        const tip = (a + b) * .5, r = j % 2 ? 1 : 1.21;
+        poly(
+          color,
+          0,
+          0,
+          43 * Math.cos(a),
+          22 * Math.sin(a),
+          60 * r * Math.cos(tip),
+          37 * r * Math.sin(tip),
+          43 * Math.cos(b),
+          22 * Math.sin(b),
+        );
+      }
+    }
+    set(cx, top, scale, scale, -.13);
+    for (let row = 0; row < lettering.length; row++) {
+      for (let col = 0; col < lettering[row].length; col++) {
+        if (lettering[row][col] === "1") {
+          box(
+            0x261128,
+            1.86,
+            2.12,
+            (col - 10) * 3.6 + (2 - row) * .6,
+            (row - 2) * 4,
+          );
+        }
+      }
+    }
+  }
+  let previousTime = 0;
   return (g: Game) => {
     index = 0;
     offset = g.cameraX;
@@ -284,7 +340,23 @@ export async function createScene(
     const scenery = g.distance > 5600
       ? settlements(g.distance, g.time)
       : islandLife(g.distance, g.time);
-    const locals = residents(g.distance, g.time);
+    const locals = residents(
+      g.distance,
+      g.time,
+      g.trafficSeed,
+      (x, y, age) => {
+        const screenY = g.distance - y;
+        bang(x, screenY, age);
+        if (
+          age < Math.min(.12, g.time - previousTime) &&
+          Math.abs(x - offset - 300) < 300 && screenY > 0 && screenY < 900
+        ) {
+          g.sound(375, 36, .24);
+          g.sound(1080, 125, .095);
+        }
+      },
+    );
+    previousTime = g.time;
     if (locals.length) {
       device.queue.writeBuffer(sceneryBuffer, scenery.byteLength, locals);
     }
