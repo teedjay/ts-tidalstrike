@@ -621,3 +621,49 @@ Deno.test("Heavy enemies reserve the biggest rounds and halos never damage the p
     }
   }
 });
+
+Deno.test("Loop dissolves every shot and burns enemies entering its radius once", () => {
+  const g = new Game(300);
+  g.time = 3;
+  g.y = 500;
+  const gun = g.enemies.find((e) => e.kind === "gun")!;
+  const scout = g.enemies.find((e) => e.kind === "scout")!;
+  const far = { ...gun, x: g.x + 260, y: g.y, delay: .05 };
+  g.enemies = [
+    { ...gun, x: g.x, y: g.y - feel.loopRadius },
+    { ...scout, x: g.x + 80, y: g.y },
+    { ...gun, x: g.x, y: g.y - feel.loopRadius - 15 },
+    far,
+  ];
+  const kinds = [
+    ...Object.keys(rounds) as Round[],
+    "laser",
+    "rocket",
+    "rock",
+  ] as const;
+  for (const kind of kinds) {
+    g.shots.push({ kind, x: far.x, y: far.y, vx: 0, vy: 0, life: 4 });
+  }
+  g.dodge();
+  const fades = () => g.effects.particles.filter((p) => p.kind === "dissolve");
+  if (
+    g.shots.length || fades().length !== kinds.length || g.score !== 200 ||
+    g.crashes.length !== 2 || !g.crashes.some((c) => c.airborne)
+  ) throw Error("Failed initial loop sweep");
+  run(g, .23);
+  if (
+    g.shots.length || fades().length !== kinds.length + 1 || far.hp !== 4 ||
+    g.hp !== 5
+  ) throw Error("Shots stayed active");
+  if (
+    Number(g.score) !== 300 || g.enemies.length !== 1 || g.enemies[0] !== far ||
+    g.crashes.some((c) => !c.heat)
+  ) throw Error("Incorrect moving radius");
+  run(g, feel.loop);
+  if (fades().length || Number(g.score) !== 300 || g.loopTime) {
+    throw Error("Loop did not settle");
+  }
+  far.delay = 0;
+  run(g, .05);
+  if (!g.shots.length) throw Error("Fire did not resume after landing");
+});

@@ -20,6 +20,7 @@ export const feel = {
   missile: 1.35,
   intro: 1.65,
   loop: 1.15,
+  loopRadius: 175,
   loopCooldown: 2.6,
 };
 export type Point = { x: number; y: number };
@@ -58,7 +59,55 @@ export class Game {
     this.loopTime = feel.loop;
     this.vy = Math.max(0, this.vy);
     this.loopCooldown = feel.loopCooldown;
+    this.sweepLoop();
     this.sound(170, 930, feel.loop * .48);
+  }
+  private destroy(e: Enemy, loop = false) {
+    this.score += 100;
+    const falling = crash(e, this.distance, this.time, loop);
+    this.crashes.push(falling);
+    if (falling.duration) {
+      this.effects.emit("flash", e.x, e.y, 0, 0, .18, 42);
+      if (!loop) this.sound(550, 62, falling.duration);
+    } else {
+      this.effects.explode(
+        e,
+        e.kind === "scout" || e.kind === "wasp" ? .64 : 1,
+      );
+      if (!loop) this.sound(230, 24, .45);
+    }
+  }
+
+  private sweepLoop() {
+    // Convert every shot to a short-lived visual before any collision tests.
+    for (const s of this.shots) {
+      const round =
+        s.kind === "laser" || s.kind === "rocket" || s.kind === "rock"
+          ? undefined
+          : rounds[s.kind];
+      const r = round?.radius ?? (s.kind === "rock" ? 19 : 7);
+      this.effects.emit(
+        "dissolve",
+        s.x,
+        s.y,
+        s.vx * .07,
+        s.vy * .07 - feel.scroll,
+        .36,
+        r,
+        round?.core ?? (s.kind === "laser" ? 0x39ffff : 0xffae30),
+      );
+    }
+    this.shots.length = 0;
+    const count = this.enemies.length;
+    this.enemies = this.enemies.filter((e) => {
+      if (
+        e.y < 0 || e.y > 900 ||
+        Math.hypot(e.x - this.x, e.y - this.y) > feel.loopRadius
+      ) return true;
+      this.destroy(e, true);
+      return false;
+    });
+    if (count !== this.enemies.length) this.sound(226, 44, .33);
   }
   crashes: Crash[] = [];
   enemies: Enemy[] = [];
@@ -375,6 +424,7 @@ export class Game {
           : 2.25;
       }
     }
+    if (this.loopTime > 0) this.sweepLoop();
     for (const s of this.shots) {
       if (s.kind === "rocket") {
         let closest = Infinity;
@@ -433,21 +483,7 @@ export class Game {
         e.hp -= s.kind === "rocket" ? 10 : 1;
         e.flash = .06;
         this.burst(s, 4);
-        if (e.hp <= 0) {
-          this.score += 100;
-          const falling = crash(e, this.distance, this.time);
-          this.crashes.push(falling);
-          if (falling.duration) {
-            this.effects.emit("flash", e.x, e.y, 0, 0, .18, 42);
-            this.sound(550, 62, falling.duration);
-          } else {
-            this.effects.explode(
-              e,
-              e.kind === "scout" || e.kind === "wasp" ? .64 : 1,
-            );
-            this.sound(230, 24, .45);
-          }
-        }
+        if (e.hp <= 0) this.destroy(e);
         break;
       }
     }

@@ -1,6 +1,7 @@
 import type { Point } from "./game.ts";
 
 type Effect =
+  | "dissolve"
   | "dust"
   | "powder"
   | "trail"

@@ -402,6 +402,28 @@ export async function createScene(
     }
     if (scenery.length) device.queue.writeBuffer(sceneryBuffer, 0, scenery);
     const enemies = enemyBlocks(g);
+    if (g.loopTime > 0) {
+      const age = feel.loop - g.loopTime;
+      const fade = Math.min(1, g.loopTime * 5);
+      const radius = feel.loopRadius;
+      for (let j = 0; j < 80; j++) {
+        const a = j * Math.PI / 40 + age * .9;
+        set(g.x, g.y, 1, 1, a);
+        box(tint(0x28ebff, fade * .17), 5, radius * .04, radius, 0);
+        box(
+          tint(j % 10 < 2 ? white : 0x61ffff, fade * .76),
+          j % 10 === 0 ? 4 : 1.6,
+          5,
+          radius,
+          0,
+        );
+        if (age < .36) {
+          const f = age / .36;
+          const reach = radius * (1 - (1 - f) ** 3);
+          box(tint(0xcaffff, (1 - f) * .88), 6 - 4 * f, reach * .04, reach, 0);
+        }
+      }
+    }
     for (const c of g.crashes) {
       if (c.age < c.duration) continue;
       set(c.x, c.y);
@@ -416,6 +438,21 @@ export async function createScene(
       const r = p.size;
       set(p.x, p.y, 1, 1, Math.atan2(p.vy, p.vx));
       switch (p.kind) {
+        case "dissolve": {
+          const age = 1 - t;
+          const size = r * (1 + age * 2);
+          set(p.x, p.y, size);
+          poly(tint(p.tone, .68 * t * t), ...circle);
+          set(p.x, p.y, r * t);
+          poly(tint(white, t), ...circle);
+          for (let j = 0; j < 6; j++) {
+            const a = j * Math.PI / 3 + age * 1.7 + p.x;
+            const reach = r + age * (19 + 6 * (j % 2));
+            set(p.x + reach * Math.cos(a), p.y + reach * Math.sin(a), 1, 1, a);
+            gem(tint(j % 2 ? 0x5cffff : white, t), 6 * t, 2 * t);
+          }
+          break;
+        }
         case "smoke": {
           const [shade, body, highlight] = smokeColors[p.tone];
           const size = r * (1.22 - t);

@@ -65,8 +65,14 @@ export type Crash = Enemy & {
   smokeTone: number;
   phase: number;
 };
-export function crash(e: Enemy, distance: number, time: number): Crash {
-  const airborne = [
+export function crash(
+  e: Enemy,
+  distance: number,
+  time: number,
+  loop = false,
+): Crash {
+  const lightRotor = loop && (e.kind === "scout" || e.kind === "wasp");
+  const airborne = lightRotor || [
     "prop",
     "jet",
     "skiPlane",
@@ -78,7 +84,7 @@ export function crash(e: Enemy, distance: number, time: number): Crash {
   const large = airborne || e.kind === "harvester" || e.kind === "cutter" ||
     e.route?.hull === "catamaran";
   const gas = e.kind === "airship" || e.kind === "balloon";
-  const size = !large
+  const size = !large || lightRotor
     ? .52 + Math.random() * .16
     : e.kind === "tandem" || e.kind === "airship"
     ? 1.28
@@ -90,15 +96,23 @@ export function crash(e: Enemy, distance: number, time: number): Crash {
     : e.x > 300
     ? -1
     : 1;
-  const duration = !large ? 0 : gas ? 1.65 : airborne ? 1.15 : .68;
-  const drift = !large ? 0 : gas ? 50 : airborne ? 115 : 24;
+  const duration = !large
+    ? 0
+    : lightRotor
+    ? .7
+    : gas
+    ? 1.65
+    : airborne
+    ? 1.15
+    : .68;
+  const drift = !large ? 0 : lightRotor ? 48 : gas ? 50 : airborne ? 115 : 24;
   const twist = (Math.random() - .5) * Math.PI;
   const heat = Math.random();
   return {
     ...e,
     heading: e.heading + (large ? 0 : twist),
     twist,
-    heat: heat < .27 ? 0 : heat,
+    heat: loop ? .55 + .45 * heat : heat < .27 ? 0 : heat,
     haze: Math.random(),
     phase: Math.random() * Math.PI * 2,
     smokeTone: Math.floor(Math.random() * 4),

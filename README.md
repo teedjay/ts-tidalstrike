@@ -43,7 +43,7 @@ local server above.
 | W A S D | Move                                                                                  |
 | Space   | Launch or hold to fire                                                                |
 | M       | Launch a homing missile                                                               |
-| N       | Perform an evasive loop                                                               |
+| N       | Loop to clear all shots and destroy nearby enemies                                    |
 | P       | Pause or resume                                                                       |
 | R       | Restart                                                                               |
 | 1–7     | Sea, coastal city, farms, peaks, dunes, glaciers, or ice floes                        |

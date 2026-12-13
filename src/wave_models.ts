@@ -57,7 +57,7 @@ function debris(data: number[], c: Crash) {
   }
   if (age < 0) return;
   const h = c.heading;
-  if (!c.duration) {
+  if (c.size < .7) {
     const s = c.size;
     const hull = c.kind === "boat" || c.kind === "kayak";
     const rotor = c.kind === "scout" || c.kind === "wasp";
