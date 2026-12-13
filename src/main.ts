@@ -1,3 +1,4 @@
+import { logo } from "./logo.ts";
 import { ArcadeAudio } from "./audio.ts";
 import { createOsd } from "./osd.ts";
 import { cities, cityLength, cityStarts, tourStart } from "./tour.ts";
@@ -12,7 +13,8 @@ const starts = [0, 2220, 3260, 4410, 5980, 7860, 9780, ...cityStarts];
 const panel = document.querySelector("section")!,
   button = document.querySelector("button")!,
   title = document.querySelector("h1")!;
-const titleMarkup = title.innerHTML;
+const titleMarkup = logo();
+title.innerHTML = titleMarkup;
 const pauseLabel = document.querySelector("#pauseLabel")!;
 const updateOsd = createOsd();
 const score = document.querySelector("#score")!,

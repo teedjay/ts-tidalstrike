@@ -215,8 +215,86 @@
     text-shadow: 0 .04em #173952,0 .09em #061b33;
     margin: 3cqw auto 7cqw;
   }
-  em {
-    color: #ff6936;
+  .logo {
+    display: block;
+    width: 87cqw;
+    overflow: visible;
+  }
+  .swell {
+    animation: swell 3.4s ease-in-out infinite alternate;
+  }
+  @keyframes swell {
+    from {
+      transform: translateY(-2.5px);
+    }
+    to {
+      transform: translateY(2.5px);
+    }
+  }
+  .glint {
+    animation: glint 3.6s ease-in-out infinite;
+  }
+  @keyframes glint {
+    0%,
+    18%,
+    100% {
+      transform: scale(0) rotate(-24deg);
+      opacity: 0;
+    }
+    8% {
+      transform: scale(1) rotate(8deg);
+      opacity: 1;
+    }
+  }
+  .pop {
+    animation: pop 6s var(--delay) ease-out infinite;
+  }
+  @keyframes pop {
+    0%,
+    9%,
+    100% {
+      transform: scale(0);
+      opacity: 0;
+    }
+    1.8% {
+      transform: scale(1) rotate(9deg);
+      opacity: 1;
+    }
+    4% {
+      transform: scale(.84) rotate(14deg);
+      opacity: .95;
+    }
+    8% {
+      transform: scale(1.25) rotate(19deg);
+      opacity: 0;
+    }
+  }
+  .ember {
+    animation: ember 6s var(--delay) ease-out infinite;
+  }
+  @keyframes ember {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0);
+    }
+    2% {
+      opacity: 1;
+      transform: translateY(17px) scale(1);
+    }
+    12% {
+      opacity: 0;
+      transform: translateY(var(--reach)) scale(.3);
+    }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .logo * {
+      animation: none;
+    }
+    .pop,
+    .ember {
+      display: none;
+    }
   }
   #place {
     position: absolute;
