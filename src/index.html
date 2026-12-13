@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Tidal Strike</title>
+  <style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: radial-gradient(#113343,#040d18 80%);
+    color: white;
+    height: 100dvh;
+    display: grid;
+    place-items: center;
+    font: bold 14px monospace;
+  }
+  main {
+    width: min(100vw,66.6667dvh);
+    aspect-ratio: 2/3;
+    position: relative;
+    container-type: inline-size;
+    box-shadow: 0 0 80px #0009;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+  }
+  header,
+  footer {
+    position: absolute;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    padding: 3.5%;
+    font-size: 2.3cqw;
+    letter-spacing: .1em;
+    text-shadow: 0 2px 3px #001426;
+  }
+  header {
+    background: linear-gradient(#021326bb,transparent);
+    padding-bottom: 8%;
+  }
+  footer {
+    bottom: 0;
+    background: linear-gradient(transparent,#021326cc);
+    padding-top: 8%;
+  }
+  b {
+    color: #75fff4;
+  }
+  section {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    background: linear-gradient(transparent,#01193299 45%,transparent);
+    font-size: 2.4cqw;
+    letter-spacing: .2em;
+  }
+  [hidden] {
+    display: none;
+  }
+  h1 {
+    font: italic 1000 15cqw/.86 Helvetica,Arial,sans-serif;
+    letter-spacing: -.07em;
+    text-shadow: 0 .04em #173952,0 .09em #061b33;
+    margin: 3cqw auto 7cqw;
+  }
+  em {
+    color: #ff6936;
+  }
+  p {
+    font-size: 2.1cqw;
+    letter-spacing: .08em;
+    margin: 5cqw auto 0;
+    background: #041731cc;
+    padding: 1.5cqw;
+  }
+  button {
+    margin: auto;
+    background: #fcf6df;
+    color: #03223b;
+    border: none;
+    padding: 2.5cqw 5cqw;
+    font: inherit;
+    letter-spacing: .1em;
+    cursor: pointer;
+    transform: skew(-9deg);
+    box-shadow: 0 5px #ff5926;
+  }
+  </style>
+  <main>
+    <canvas width="900" height="1350"></canvas>
+    <header><span id="score">000000</span><b id="hull">◆◆◆◆◆</b><b id="loop">LOOP READY</b><span id="missile">MSL READY</span></header>
+    <section><b id="zone">00 / CORAL COAST</b><h1>TIDAL<br><em>STRIKE</em></h1><button disabled>LOADING</button><p>1 SEA · 2 CITY · 3 FARMS · 4 PEAKS<br>5 DUNES · 6 GLACIERS · 7 ICE FLOES</p></section>
+    <footer><span><b>WASD</b> MOVE</span><span><b>SPACE</b> FIRE</span><span><b>M</b> MISSILE</span><span><b>N</b> LOOP</span><span><b>P</b> PAUSE</span><span><b>R</b> RESET</span></footer>
+  </main>
+  <script>
+  /*game*/
+  </script>
+</html>

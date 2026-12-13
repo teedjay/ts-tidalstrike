@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["deno.ns", "deno.window", "dom", "dom.iterable", "esnext"]
+  },
+  "exclude": ["dist", "PLAN.md"],
+  "tasks": {
+    "build": "deno run --allow-run=deno --allow-read=src --allow-write=dist build.ts",
+    "dev": "deno run --watch=src --allow-run=deno --allow-read=src --allow-write=dist --allow-net=127.0.0.1:8000 build.ts dev",
+    "verify": "deno fmt --check && deno lint && deno check build.ts src/main.ts game_test.ts && deno test && deno task build"
+  }
+}

@@ -1,0 +1,126 @@
+import { createScene } from "./src/render.ts";
+import { feel, Game } from "./src/game.ts";
+Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw Error("GPU unavailable");
+  const device = await adapter.requestDevice();
+  try {
+    device.pushErrorScope("validation");
+    const width = 384, height = 576, format = "bgra8unorm";
+    const target = device.createTexture({
+      size: [width, height],
+      format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
+    const draw = await createScene(
+      device,
+      format,
+      { width, height },
+      () => target,
+    );
+    const game = new Game();
+    game.distance = 3140;
+    game.enemies = [];
+    // Keep the aircraft below the viewport to isolate the camera movement.
+    const pixels = device.createBuffer({
+      size: width * height * 4,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const capture = async (x: number) => {
+      game.x = x;
+      draw(game);
+      const encoder = device.createCommandEncoder();
+      encoder.copyTextureToBuffer({ texture: target }, {
+        buffer: pixels,
+        bytesPerRow: width * 4,
+      }, [width, height]);
+      device.queue.submit([encoder.finish()]);
+      await pixels.mapAsync(GPUMapMode.READ);
+      const values = new Uint32Array(pixels.getMappedRange()).slice();
+      pixels.unmap();
+      return values;
+    };
+    const left = await capture(180), right = await capture(420);
+    for (
+      const d of [
+        950,
+        1150,
+        1550,
+        1950,
+        2350,
+        2550,
+        2760,
+        3020,
+        3700,
+        3860,
+        4080,
+        4790,
+        4870,
+        5540,
+        6540,
+        6950,
+        7530,
+        8350,
+        8650,
+        9120,
+        10400,
+        10800,
+        11800,
+      ]
+    ) {
+      const stage = new Game(d);
+      game.distance = d;
+      game.enemies = stage.enemies;
+      const units = await capture(300);
+      game.enemies = [];
+      const ground = await capture(300);
+      if (units.filter((pixel, i) => pixel !== ground[i]).length < 150) {
+        throw Error("Missing enemies at " + d);
+      }
+    }
+    game.distance = 200;
+    game.time = 3;
+    game.y = 450;
+    const silhouette = async (remaining: number) => {
+      game.loopTime = remaining;
+      game.hp = 5;
+      const ship = await capture(300);
+      game.hp = 0;
+      const sea = await capture(300);
+      return ship.filter((pixel, i) => pixel !== sea[i]).length;
+    };
+    const normal = await silhouette(0),
+      inverted = await silhouette(feel.loop / 2);
+    if (!normal || inverted < normal * 2) {
+      throw Error("Fighter did not approach camera");
+    }
+    for (
+      const [start, seconds] of [
+        [0, 2.57],
+        [0, 7.3],
+        [2220, 3.5],
+        [3260, 4.2],
+        [4410, 5.5],
+        [4920, 6.4],
+        [5980, 6],
+        [7860, 6],
+        [9780, 6],
+      ]
+    ) {
+      const stage = new Game(start);
+      stage.shield = 20;
+      const input = new Set(seconds < 3 ? ["Space"] : []);
+      for (let i = 0; i < seconds * 120; i++) stage.step(1 / 120, input);
+      draw(stage);
+    }
+    const error = await device.popErrorScope();
+    if (error) throw Error(error.message);
+    const fraction = left.filter((pixel, i) => pixel !== right[i]).length /
+      left.length;
+    if (fraction < .08 || fraction > .75) {
+      throw Error("Unexpected parallax coverage " + fraction);
+    }
+  } finally {
+    device.destroy();
+  }
+});

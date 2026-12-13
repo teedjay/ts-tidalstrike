@@ -1,0 +1,433 @@
+import { fishJumps, flightTime } from "./lakes.ts";
+import { settlements } from "./expedition.ts";
+import { islandLife } from "./islands.ts";
+import { waveModels } from "./wave_models.ts";
+import { fighterBlocks } from "./fighter.ts";
+import { enemyBlocks } from "./enemies.ts";
+import { cityBlocks } from "./city.ts";
+import { feel, type Game } from "./game.ts";
+import { pipelines } from "./shader.ts";
+export async function renderer(canvas: HTMLCanvasElement) {
+  const adapter = await navigator.gpu?.requestAdapter();
+  if (!adapter) {
+    throw Error("WebGPU unavailable. Try a recent browser on localhost.");
+  }
+  const device = await adapter.requestDevice(),
+    ctx = canvas.getContext("webgpu")!,
+    format = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format, alphaMode: "opaque" });
+  return createScene(device, format, canvas, () => ctx.getCurrentTexture());
+}
+export async function createScene(
+  device: GPUDevice,
+  format: GPUTextureFormat,
+  canvas: { width: number; height: number },
+  target: () => GPUTexture,
+) {
+  const [sea, models, city, mountains, fighter, wave] = await pipelines(
+    device,
+    format,
+  );
+  const frame = device.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const camera = device.createBuffer({
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const uniforms = (pipeline: GPURenderPipeline) =>
+    device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: frame } }, {
+        binding: 1,
+        resource: { buffer: camera },
+      }],
+    });
+  const waveBuffer = device.createBuffer({
+    size: 65536,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  const waveCamera = device.createBindGroup({
+    layout: wave.getBindGroupLayout(0),
+    entries: [{ binding: 1, resource: { buffer: camera } }],
+  });
+  const sceneryBuffer = device.createBuffer({
+    size: 32768,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  const units = device.createBuffer({
+    size: 65536,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  const group = uniforms(sea),
+    buildings = uniforms(city),
+    terrain = uniforms(mountains);
+  const parts = fighterBlocks();
+  const hull = device.createBuffer({
+    size: parts.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(hull, 0, parts);
+  const pose = device.createBuffer({
+    size: 32,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  const flight = device.createBindGroup({
+    layout: fighter.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: frame } }, {
+      binding: 2,
+      resource: { buffer: pose },
+    }],
+  });
+  const blocks = cityBlocks();
+  const instances = device.createBuffer({
+    size: blocks.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(instances, 0, blocks);
+  const depth = device.createTexture({
+    size: [canvas.width, canvas.height],
+    format: "depth24plus",
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  }).createView();
+  const data = new Float32Array(393216), packed = new Uint32Array(data.buffer);
+  const buffer = device.createBuffer({
+    size: data.byteLength,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  let zoom = 1, offset = 0, index = 0, x = 0, y = 0, sx = 1, sy = 1, angle = 0;
+  function set(a: number, b: number, w = 1, h = w, r = 0) {
+    x = a - offset;
+    y = b;
+    sx = w;
+    sy = h;
+    angle = r;
+  }
+  function poly(rgb: number, ...points: number[]) {
+    const rgba = ((rgb & 255) << 16) | (rgb & 65280) | ((rgb >> 16) & 255) |
+      ((rgb > 0xffffff ? rgb >>> 24 : 255) << 24);
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    function vertex(i: number) {
+      const u = points[i] * sx, v = points[i + 1] * sy;
+      data[index++] = 300 + (x - 300 + cos * u - sin * v) * zoom;
+      data[index++] = 450 + (y - 450 + sin * u + cos * v) * zoom;
+      packed[index++] = rgba;
+    }
+    for (let i = 2; i < points.length - 2; i += 2) {
+      vertex(0);
+      vertex(i);
+      vertex(i + 2);
+    }
+  }
+  function box(c: number, w: number, h: number, dx = 0, dy = 0) {
+    poly(c, dx - w, dy - h, dx + w, dy - h, dx + w, dy + h, dx - w, dy + h);
+  }
+  function gem(c: number, w: number, h = w) {
+    poly(c, 0, -h, w, 0, 0, h, -w, 0);
+  }
+  function puff(color: number, r: number) {
+    const b = .42 * r;
+    poly(color, -b, -r, b, -r, r, -b, r, b, b, r, -b, r, -r, b, -r, -b);
+  }
+  function tint(rgb: number, alpha: number) {
+    return (rgb |
+      (Math.max(1, Math.min(255, Math.round(alpha * 255))) << 24)) >>> 0;
+  }
+  function splash(x: number, y: number, age: number, scale: number) {
+    if (age < 0 || age > 1) return;
+    for (const delay of [0, .19]) {
+      const t = age - delay;
+      if (t <= 0) continue;
+      const r = scale * (4 + t * 29);
+      set(x, y, 1, .58);
+      for (let i = 0; i < 20; i++) {
+        const a = i * Math.PI / 10, b = a + Math.PI / 10;
+        const u = Math.cos(a),
+          v = Math.sin(a),
+          s = Math.cos(b),
+          q = Math.sin(b);
+        const inner = r - 1.8 * (1 - t);
+        poly(
+          tint(0xbaffff, .82 * (1 - age)),
+          u * r,
+          v * r,
+          s * r,
+          q * r,
+          s * inner,
+          q * inner,
+          u * inner,
+          v * inner,
+        );
+      }
+    }
+    if (age < .43) {
+      const t = age / .43;
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4, r = (13 + i * 2) * scale * t;
+        set(
+          x + Math.cos(a) * r,
+          y + Math.sin(a) * r * .47 - 62 * t * (1 - t) * scale,
+        );
+        gem(tint(0xebffff, 1 - t), 1.8, 3.3);
+      }
+    }
+  }
+  const white = 0xf2fcff, orange = 0xff5926;
+  return (g: Game) => {
+    index = 0;
+    offset = g.cameraX;
+    const progress = g.loopTime ? 1 - g.loopTime / feel.loop : 0;
+    const pitch = progress * Math.PI * 2;
+    const lift = (1 - Math.cos(pitch)) * .5;
+    zoom = 1 - .16 * lift;
+    const visible = g.hp > 0 &&
+      (g.loopTime > 0 || g.shield <= 0 || Math.floor(g.time * 14) % 2 === 1);
+    const entry = 2 * Math.max(0, 1 - g.time / feel.intro) ** 2;
+    const bank = .54 * g.vx / feel.speed + .32 * Math.sin(pitch);
+    // Pull the camera back around the midpoint of the playfield. Ease the
+    // loop toward center at the edges so the enlarged ship stays on screen.
+    const cx = 300 + (g.x - offset - 300) * zoom * (1 - .19 * lift);
+    const cy = 450 + (g.y - 450) * zoom * (1 - .22 * lift) -
+      Math.sin(pitch) * Math.min(86, g.y * .65, (900 - g.y) * .65);
+    const scale = (1 + entry) / (1 - .6 * lift);
+    device.queue.writeBuffer(
+      pose,
+      0,
+      new Float32Array([cx, cy, pitch, bank, scale, 0, 0, 0]),
+    );
+    for (const p of g.effects.particles) {
+      if (p.kind === "dust" || p.kind === "powder") {
+        const t = p.life / p.total;
+        set(p.x, p.y);
+        puff(
+          tint(p.kind === "dust" ? 0xffecaa : white, .68 * t),
+          p.size * (1.55 - t),
+        );
+        continue;
+      }
+      if (p.kind !== "foam" || Math.abs(p.x - offset - 300) > 395) continue;
+      const t = p.life / p.total;
+      set(p.x, p.y, 1, 1, Math.atan2(p.vy, p.vx));
+      gem(tint(0x52e3ff, t * .36), p.size * 2.4, p.size * 1.7);
+      gem(tint(0xf4ffff, t * .91), p.size * 1.6, p.size * .72);
+    }
+    for (const jump of fishJumps(g.distance, g.time, g.lakeSeed)) {
+      const { x, y, dir, age } = jump;
+      splash(x, y, age, .62);
+      if (age < flightTime) {
+        const t = age / flightTime, arc = 4 * t * (1 - t);
+        const px = x + dir * 46 * t;
+        set(px, y);
+        gem(0x62042b43, 10, 3);
+        const scale = .72 + .45 * arc;
+        set(
+          px,
+          y - 35 * arc,
+          dir * scale,
+          scale,
+          dir * Math.atan2(140 * (2 * t - 1), 46),
+        );
+        poly(0xffab35, -5, 0, -14, -6, -14, 6);
+        gem(0x05334f, 11, 6);
+        poly(0x34dcd6, -9, 0, 0, -5, 9, -2, 10, 1, 0, 4);
+        poly(white, -6, 1, 9, 1, 1, 5);
+        poly(0xffb22d, -5, -3, -4, -8, 2, -4);
+        box(0x082840, 1.3, 1.3, 5, -1);
+      }
+      splash(x + dir * 46, y, age - flightTime, 1);
+    }
+    const surfaceCount = index / 3;
+    if (visible) {
+      const span = 1 - .22 * lift;
+      const chord = Math.cos(pitch);
+      const shadow = 0x001428 | ((Math.round(82 - 47 * lift)) << 24);
+      set(
+        g.x + 15 + 34 * lift,
+        g.y + 22 + 24 * lift - 36 * Math.sin(pitch),
+        span * Math.cos(bank),
+        span,
+      );
+      // Flatten the silhouette as the nose pitches through vertical.
+      const length = .27 + .73 * Math.abs(chord);
+      box(shadow, 9, 24 * length);
+      box(shadow, 5, 7 * length, 0, -31 * chord);
+      for (const side of [-1, 1]) {
+        box(shadow, 6, 21 * length, 15 * side, 6 * chord);
+        for (let i = 0; i < 3; i++) {
+          box(
+            shadow,
+            3,
+            (13 - i * 2) * length,
+            (24 + i * 6) * side,
+            (6 + i * 4) * chord,
+          );
+        }
+      }
+    }
+    const waveParts = waveModels(g);
+    if (waveParts.length) device.queue.writeBuffer(waveBuffer, 0, waveParts);
+    const scenery = g.distance > 5600
+      ? settlements(g.distance, g.time)
+      : islandLife(g.distance, g.time);
+    if (scenery.length) device.queue.writeBuffer(sceneryBuffer, 0, scenery);
+    const enemies = enemyBlocks(g);
+    if (enemies.length) device.queue.writeBuffer(units, 0, enemies);
+    for (const p of g.effects.particles) {
+      if (p.kind === "foam" || Math.abs(p.x - offset - 300) > 550) continue;
+      const t = p.life / p.total;
+      const r = p.size;
+      set(p.x, p.y, 1, 1, Math.atan2(p.vy, p.vx));
+      switch (p.kind) {
+        case "smoke": {
+          const size = r * (1.22 - t);
+          puff(tint(0x19182e, t * .92), size);
+          puff(tint(0x625976, t * .95), size * .83);
+          set(p.x - size * .2, p.y - size * .35);
+          puff(tint(0xb9afbc, t * .78), size * .44);
+          break;
+        }
+        case "flash": {
+          for (let j = 0; j < 7; j++) {
+            puff(
+              tint(0xff7418, t * (.032 + .017 * j)),
+              r * (1.4 - t * .74) * (1 - j * .105),
+            );
+          }
+          for (let i = 0; i < 12; i++) {
+            set(p.x, p.y, 1, 1, i * Math.PI / 6);
+            const length = r * (1 - t * .65) * (i % 2 ? .8 : 1.3);
+            poly(tint(0xffbe32, t), length * .5, -9, length, 0, length * .5, 9);
+          }
+          puff(tint(white, t), r * t * .72);
+          break;
+        }
+        case "trail":
+          puff(tint(0xff4306, t * .76), r * (.2 + t));
+          puff(tint(0xffc348, t), r * t * .83);
+          break;
+        case "fire":
+          puff(tint(0xff450d, t * .92), r * (1.3 - t * .5));
+          puff(tint(0xffac16, t), r * .88);
+          puff(tint(0xfff68a, t), r * t * .85);
+          break;
+        case "lava":
+          puff(tint(0xff3200, t * .45), r * 2);
+          puff(orange, r * t);
+          puff(0xffee55, r * t * .64);
+          break;
+        case "spark":
+          gem(tint(orange, t), r * 4, r);
+          gem(tint(0xfffa95, t), r * 2, r * .58);
+      }
+    }
+    for (const s of g.shots) {
+      set(s.x, s.y, 1, 1, Math.atan2(s.vx, -s.vy));
+      if (s.kind === "rock") {
+        set(s.x, s.y, 1, 1, g.time * 4 + s.life);
+        puff(0x36ff3c00, 40);
+        puff(0x7aff6a00, 30);
+        puff(0xff5312, 22);
+        puff(0xffdf4b, 18);
+        puff(0x401f35, 15);
+        poly(0x9e4032, -13, -5, -4, -14, 8, -9, 1, -2);
+        poly(0xff970d, -12, 7, -1, 0, 6, 1, 2, 4);
+      } else if (s.kind === "shell") {
+        gem(0x88ff3600, 13, 21);
+        box(0x1f152f, 7, 12);
+        box(0xff3b18, 5, 10);
+        box(0xffeb64, 5, 3, 0, -4);
+        gem(white, 2, 6);
+      } else if (s.kind === "red") {
+        gem(0x66ff3400, 15);
+        gem(0xff290f, 9);
+        gem(0xffec63, 6);
+        gem(white, 3);
+      } else if (s.kind === "laser") {
+        gem(0x6600faff, 6, 22);
+        box(0x39ffff, 2, 11);
+        box(white, 1, 9);
+      } else {
+        poly(orange, -5, 6, 0, 38, 5, 6);
+        gem(white, 6, 16);
+        box(orange, 4, 3);
+      }
+    }
+    for (const p of g.sparks) {
+      set(p.x, p.y);
+      gem(p.life > .32 ? white : p.life > .15 ? 0xffc338 : orange, p.life * 10);
+    }
+    device.queue.writeBuffer(
+      frame,
+      0,
+      new Float32Array([g.distance, g.time, canvas.width, canvas.height]),
+    );
+    device.queue.writeBuffer(buffer, 0, data, 0, index);
+    device.queue.writeBuffer(
+      camera,
+      0,
+      new Float32Array([g.eyeX - offset, offset, zoom, 0]),
+    );
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({
+      depthStencilAttachment: {
+        view: depth,
+        depthClearValue: 1,
+        depthLoadOp: "clear",
+        depthStoreOp: "discard",
+      },
+      colorAttachments: [{
+        view: target().createView(),
+        loadOp: "clear",
+        storeOp: "store",
+      }],
+    });
+    pass.setPipeline(sea);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    if (g.distance > 3300) {
+      pass.setPipeline(mountains);
+      pass.setBindGroup(0, terrain);
+      pass.draw(54 * 58 * 6);
+    }
+    if (surfaceCount) {
+      pass.setPipeline(models);
+      pass.setVertexBuffer(0, buffer);
+      pass.draw(surfaceCount);
+    }
+    pass.setPipeline(city);
+    pass.setBindGroup(0, buildings);
+    pass.setVertexBuffer(0, instances);
+    pass.draw(60, blocks.length / 8);
+    if (scenery.length) {
+      pass.setVertexBuffer(0, sceneryBuffer);
+      pass.draw(60, scenery.length / 8);
+    }
+    if (enemies.length) {
+      pass.setVertexBuffer(0, units);
+      pass.draw(60, enemies.length / 8);
+    }
+    if (waveParts.length) {
+      pass.setPipeline(wave);
+      pass.setBindGroup(0, waveCamera);
+      pass.setVertexBuffer(0, waveBuffer);
+      pass.draw(72, waveParts.length / 12);
+    }
+    pass.setPipeline(models);
+    pass.setVertexBuffer(0, buffer);
+    pass.draw(index / 3 - surfaceCount, 1, surfaceCount);
+    if (visible) {
+      pass.setPipeline(fighter);
+      pass.setBindGroup(0, flight);
+      pass.setVertexBuffer(0, hull);
+      pass.draw(36, parts.length / 8);
+    }
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+  };
+}
+declare global {
+  interface HTMLCanvasElement {
+    getContext(id: "webgpu"): GPUCanvasContext | null;
+  }
+}

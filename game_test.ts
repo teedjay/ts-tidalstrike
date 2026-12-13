@@ -1,0 +1,241 @@
+import { feel, Game, lengthOfRoute } from "./src/game.ts";
+function run(g: Game, seconds: number, ...keys: string[]) {
+  const input = new Set(keys);
+  for (let i = 0; i < seconds * 120; i++) g.step(1 / 120, input);
+}
+Deno.test("arrival, acceleration and boundaries", () => {
+  const g = new Game();
+  run(g, feel.intro);
+  if (Math.abs(g.y - 700) > 1) throw Error("landing");
+  run(g, .3, "KeyD", "KeyW");
+  if (g.x <= 300 || g.y >= 700 || Math.hypot(g.vx, g.vy) > feel.speed) {
+    throw Error("movement");
+  }
+  run(g, 2, "KeyD");
+  if (g.x !== 720 || g.cameraX !== 150) throw Error("boundary");
+});
+Deno.test("twin shots destroy first ship and missile has cooldown", () => {
+  const g = new Game();
+  run(g, 2.8, "Space");
+  if (g.score !== 100) throw Error("hit");
+  run(g, .3, "KeyM");
+  if (g.shots.filter((s) => s.kind === "rocket").length !== 1) {
+    throw Error("missile");
+  }
+});
+Deno.test("route ends and freezes", () => {
+  const g = new Game();
+  g.shield = lengthOfRoute / feel.scroll + 2;
+  run(g, lengthOfRoute / feel.scroll + 1);
+  if (!g.done || g.distance < lengthOfRoute || g.distance > lengthOfRoute + 1) {
+    throw Error("finish");
+  }
+});
+Deno.test("lateral scrolling keeps shots in world space and clamps both edges", () => {
+  const g = new Game();
+  g.enemies = [];
+  run(g, 2);
+  run(g, .1, "Space");
+  const shot = g.shots[0], origin = shot.x;
+  run(g, .6, "KeyA");
+  if (g.cameraX >= 0 || shot.x !== origin) throw Error("left pan");
+  run(g, 1, "KeyA");
+  if (g.x !== -120 || g.cameraX !== -150) throw Error("left edge");
+  run(g, 3, "KeyD");
+  if (Number(g.x) !== 720 || Number(g.cameraX) !== 150) {
+    throw Error("right edge");
+  }
+});
+Deno.test("loop dodges incoming shots, then restores damage and firing", () => {
+  const g = new Game();
+  g.enemies = [];
+  run(g, 2);
+  const hit = () =>
+    g.shots.push({ kind: "red", x: g.x, y: g.y, vx: 0, vy: 0, life: .1 });
+  g.dodge();
+  hit();
+  run(g, feel.loop / 2, "Space");
+  if (g.hp !== 5 || g.shots.length || !g.loopTime) {
+    throw Error("loop protection");
+  }
+  run(g, feel.loop / 2 + .05);
+  g.dodge();
+  if (g.loopTime) throw Error("cooldown");
+  hit();
+  run(g, .04, "Space");
+  if (Number(g.hp) !== 4 || !g.shots.some((s) => s.kind === "laser")) {
+    throw Error("recovery");
+  }
+  run(g, 2);
+  g.dodge();
+  if (!g.loopTime) throw Error("recharge");
+});
+Deno.test("loop cancels upward momentum until landing while allowing lateral steering", () => {
+  const g = new Game();
+  g.enemies = [];
+  run(g, 2, "KeyW");
+  const y = g.y;
+  if (g.vy >= 0) throw Error("expected upward momentum");
+  g.dodge();
+  const keys = new Set(["KeyW", "KeyD"]);
+  for (let i = 0; i < Math.round(feel.loop * 120); i++) {
+    g.step(1 / 120, keys);
+    if (g.y !== y) throw Error("moved up during loop");
+  }
+  if (g.x <= 300) throw Error("lateral steering blocked");
+  run(g, .1, "KeyW");
+  if (g.y >= y) throw Error("upward steering did not resume");
+});
+
+import { fleet, position } from "./src/fleet.ts";
+Deno.test("boat routes clear the islands and enter from both sides and the top", () => {
+  const entries = new Set<number>();
+  for (const r of fleet()) {
+    for (let d = 0; d < 2900; d += 3) {
+      const { x, y } = position(r, d, feel.scroll);
+      if (y < -50 || y > 960) continue;
+      for (let i = 0; i < 4; i++) {
+        const clearance = Math.hypot(
+          x - 150 - 300 * (i % 2),
+          (d - y - 700 - i * 400) * .82,
+        );
+        if (clearance < 135) throw Error("boat too close to shore");
+      }
+      if (x > 0 && x < 600 && y > 0 && y < 900) entries.add(r.side);
+    }
+  }
+  if (entries.size !== 3) throw Error("missing formation");
+});
+Deno.test("wake, explosion and smoke dissipate", () => {
+  const g = new Game();
+  run(g, 2.57, "Space");
+  for (const kind of ["foam", "flash", "fire", "spark", "smoke"]) {
+    if (!g.effects.particles.some((p) => p.kind === kind)) {
+      throw Error("missing " + kind);
+    }
+  }
+  g.enemies = [];
+  run(g, 2);
+  if (g.effects.particles.length) throw Error("particles persisted");
+});
+Deno.test("active crater emits smoke and lava before launching two rock volleys", () => {
+  const g = new Game(4920);
+  g.enemies = [];
+  g.shield = 30;
+  run(g, 5);
+  if (
+    !g.effects.particles.some((p) => p.kind === "lava") ||
+    !g.effects.particles.some((p) => p.kind === "smoke")
+  ) throw Error("inactive crater");
+  for (const delay of [.5, 3.4]) {
+    run(g, delay);
+    const rocks = g.shots.filter((s) => s.kind === "rock" && s.life > 3.8);
+    if (
+      rocks.length !== 12 || !rocks.some((s) => s.vx < 0) ||
+      !rocks.some((s) => s.vx > 0)
+    ) throw Error("eruption");
+  }
+});
+
+import { maneuver, stats, waves } from "./src/waves.ts";
+Deno.test("city flights form a V, roll and return upright before jets cross", () => {
+  const formation = waves().filter((l) => l.kind === "prop" && l.entry < 2600);
+  const poses = formation.map((l) => maneuver(l, 2500, feel.scroll));
+  if (
+    poses.length !== 5 || poses[0].y >= poses[1].y ||
+    poses[1].y >= poses[2].y || poses[0].y !== poses[4].y
+  ) throw Error("formation");
+  const wing = formation[1];
+  const rollAt = (seconds: number) =>
+    Math.abs(
+      maneuver(wing, wing.entry + seconds * feel.scroll, feel.scroll).roll,
+    );
+  if (
+    Math.abs(rollAt(1.39) - Math.PI) > .01 || rollAt(2) < 6.28 ||
+    stats.jet.speed <= stats.prop.speed
+  ) throw Error("maneuver");
+});
+Deno.test("farm vehicles launch cartoon rockets in singles and pairs", () => {
+  for (const kind of ["tractor", "harvester"]) {
+    const g = new Game(3260);
+    g.enemies = g.enemies.filter((e) => e.kind === kind);
+    run(g, 3.9);
+    const count = g.shots.filter((s) => s.kind === "shell").length;
+    if (count !== (kind === "tractor" ? 1 : 2)) {
+      throw Error(kind + " fired " + count);
+    }
+  }
+});
+Deno.test("airships fire three-way spreads and bring two balloon escorts", () => {
+  const g = new Game(4410);
+  g.enemies = g.enemies.filter((e) =>
+    e.kind === "airship" || e.kind === "balloon"
+  );
+  run(g, 3.4);
+  if (
+    g.enemies.filter((e) => e.kind === "balloon" && e.y > 0).length !== 2 ||
+    g.shots.length !== 3
+  ) throw Error("airship escort");
+});
+
+import { fishJumps, flightTime, lakes } from "./src/lakes.ts";
+Deno.test("fish take off and land within each lake's irregular shoreline", () => {
+  for (const lake of lakes) {
+    let sightings = 0;
+    for (let frame = 0; frame < 1200; frame++) {
+      const jumps = fishJumps(lake.d + 450, frame / 60, .23);
+      for (const j of jumps) {
+        if (j.y < 300 || j.y > 600 || j.age > flightTime) continue;
+        sightings++;
+        for (const x of [j.x, j.x + j.dir * 46]) {
+          if (
+            Math.hypot(x - lake.x, (j.y - 450) * lake.aspect) + 33 >
+              lake.r - 18.5
+          ) throw Error("splash outside water");
+        }
+      }
+    }
+    if (sightings === 0) throw Error("no fish jumps");
+  }
+});
+
+import { settlements } from "./src/expedition.ts";
+import { waveModels } from "./src/wave_models.ts";
+Deno.test("each new shortcut reaches both formations and their surface effects", () => {
+  for (
+    const [start, types, effect] of [
+      [5980, ["jeep", "bike"], "dust"],
+      [7860, ["skiPlane", "snowmobile"], "powder"],
+      [9780, ["kayak", "cutter"], "foam"],
+    ] as const
+  ) {
+    const g = new Game(start);
+    g.shield = 30;
+    const seen = new Set<string>();
+    let trail = false;
+    for (let i = 0; i < 100; i++) {
+      run(g, .2);
+      for (const e of g.enemies) {
+        if (e.y > 0 && e.y < 900 && e.x > 0 && e.x < 600) seen.add(e.kind);
+      }
+      if (g.effects.particles.some((p) => p.kind === effect)) trail = true;
+      if (
+        waveModels(g).byteLength > 65536 ||
+        settlements(g.distance, g.time).byteLength > 32768
+      ) throw Error("instance overflow");
+    }
+    if (!trail || !types.every((kind) => seen.has(kind))) {
+      throw Error("missing wave at " + start);
+    }
+  }
+});
+Deno.test("farmers fire from the animated driver rather than vehicle center", () => {
+  const g = new Game(3260);
+  run(g, 3);
+  const e = g.enemies.find((e) => e.kind === "tractor" && e.y > 30)!;
+  e.delay = 0;
+  run(g, 1 / 120);
+  const shot = g.shots.find((s) => s.kind === "shell")!;
+  const d = Math.hypot(shot.x - e.x, shot.y - e.y);
+  if (d < 30 || d > 38) throw Error("misaligned shot");
+});
