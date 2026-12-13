@@ -101,7 +101,7 @@ async function main() {
         ? "LOOPING"
         : game.loopCooldown
         ? "LOOP " + game.loopCooldown.toFixed(1) + "s"
-        : "LOOP READY";
+        : "LOOP";
       score.textContent = String(game.score).padStart(6, "0");
       hull.textContent = "◆".repeat(game.hp) + "◇".repeat(5 - game.hp);
       const gear = game.gear;

@@ -94,6 +94,11 @@
     bottom: 0;
     background: linear-gradient(transparent,#021326cc);
     padding-top: 9%;
+    transition: opacity .45s ease;
+  }
+  section[hidden] + footer {
+    opacity: 0;
+    pointer-events: none;
   }
   b {
     color: #75fff4;
@@ -158,7 +163,7 @@
     <canvas width="900" height="1350"></canvas>
     <header><span id="score">000000</span><b id="hull">◆◆◆◆◆</b><span id="lives">LIVES ×3</span><span id="primary">SPACE  BULLETS</span><span id="power">PWR 1</span><span id="missile">M  MISSILE</span></header><span id="place"></span><span id="gain"></span><span id="hint" hidden></span>
     <section><b id="zone">00 / CORAL COAST</b><h1>TIDAL<br><em>STRIKE</em></h1><button disabled>LOADING</button><p>1 SEA · 2 CITY · 3 FARMS · 4 PEAKS<br>5 DUNES · 6 GLACIERS · 7 ICE FLOES<br>8 LONDON · 9 PARIS · 0 NEW YORK · − ROME</p></section>
-    <footer><span><b>WASD</b> MOVE</span><span><b>SPACE</b> FIRE</span><span><b>M</b> SPECIAL</span><span><b>N</b> <span id="loop">LOOP READY</span></span><span><b>P</b> PAUSE</span><span><b>R</b> RESET</span></footer>
+    <footer><span><b>WASD</b> MOVE</span><span><b>SPACE</b> FIRE</span><span><b>M</b> SPECIAL</span><span><b>N</b> <span id="loop">LOOP</span></span><span><b>P</b> PAUSE</span><span><b>R</b> RESET</span></footer>
   </main>
   <script>
   /*game*/
