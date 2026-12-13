@@ -1,5 +1,9 @@
+import { cities, cityLength, cityStarts, tourStart } from "./tour.ts";
 import { Game } from "./game.ts";
 import { renderer } from "./render.ts";
+const place = document.querySelector("#place")!;
+const shortcuts = "1234567890-";
+const starts = [0, 2220, 3260, 4410, 5980, 7860, 9780, ...cityStarts];
 const panel = document.querySelector("section")!,
   button = document.querySelector("button")!,
   title = document.querySelector("h1")!;
@@ -64,14 +68,9 @@ async function main() {
     if (e.code === "Space") e.preventDefault();
     if (e.repeat) return;
     if (e.code === "KeyN" && started && !paused) game.dodge();
-    if (
-      !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey &&
-      /^Digit[1-7]$/.test(e.code)
-    ) {
-      play(
-        true,
-        [0, 2220, 3260, 4410, 5980, 7860, 9780][Number(e.code.slice(-1)) - 1],
-      );
+    const stage = shortcuts.indexOf(e.key);
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && stage >= 0) {
+      play(true, starts[stage]);
     }
     if (e.code === "KeyR") play(true);
     if (e.code === "KeyP" && started && !game.done) {
@@ -111,6 +110,11 @@ async function main() {
         (game.missile > 0 ? game.missile.toFixed(1) + "s" : "READY");
       if (game.done) overlay(game.hp ? "CLEAR" : "DOWN", "RETRY [R]");
     }
+    const district = Math.min(
+      cities.length - 1,
+      Math.floor((game.distance - tourStart) / cityLength),
+    );
+    place.textContent = district >= 0 ? cities[district].toUpperCase() : "";
     draw(game);
     requestAnimationFrame(tick);
   }

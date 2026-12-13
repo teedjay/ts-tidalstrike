@@ -1,3 +1,4 @@
+import { tourStart } from "./tour.ts";
 // From the waterfront inland, west to east. Shared with the ground shader.
 const districts = [
   " PHHP ",
@@ -144,11 +145,11 @@ struct Surface{
 }
 fn project(world:vec3f,enemy:bool)->vec4f{
  let ground=vec2f(world.x-camera.y,frame.x-world.y);
- let eye=vec2f(camera.x,590.);
+ let eye=vec2f(camera.x,select(590.,1080.,world.y>=${tourStart}.));
  // Off-axis perspective keeps the ground registered with gameplay coordinates.
  let w=1.-world.z/650.;
  let clip=(ground-eye+(eye-vec2f(300.,450.))*w)*vec2f(1./300.,-1./450.);
- let depth=select(.94-world.z/300.,.28-world.z/300.,enemy);
+ let depth=select(.94-world.z/select(300.,340.,world.y>=${tourStart}.),.28-world.z/300.,enemy);
  return vec4f(clip*camera.z,depth,w);
 }
 fn cube(idx:u32)->vec3f{

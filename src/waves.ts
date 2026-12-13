@@ -1,3 +1,4 @@
+import { cityStarts } from "./tour.ts";
 export type WaveKind =
   | "prop"
   | "jet"
@@ -110,6 +111,20 @@ export function waves() {
         entry: dune + 192 + slot * 18,
         slot,
       });
+    }
+  }
+  for (const [i, start] of cityStarts.entries()) {
+    for (let flight = 0; flight < 5; flight++) {
+      const jet = (flight + i) % 2 === 1;
+      const width = jet ? 1 : 2;
+      for (let slot = -width; slot <= width; slot++) {
+        lanes.push({
+          kind: jet ? "jet" : "prop",
+          slot,
+          x: 300 + slot * (jet ? 131 : 93),
+          entry: start + 210 + flight * 305 + Math.abs(slot) * 27,
+        });
+      }
     }
   }
   return lanes;

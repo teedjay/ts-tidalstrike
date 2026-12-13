@@ -6,6 +6,7 @@ import {
   type WaveKind,
   waves,
 } from "./waves.ts";
+import { tourEnd } from "./tour.ts";
 import { Effects, vent } from "./effects.ts";
 import { fleet, position, type Route } from "./fleet.ts";
 export const feel = {
@@ -32,7 +33,7 @@ type Enemy = Point & {
   wake: number;
 };
 type Shot = Body & { kind: "laser" | "rocket" | "red" | "rock" | "shell" };
-export const lengthOfRoute = 12300;
+export const lengthOfRoute = tourEnd;
 export class Game {
   readonly lakeSeed = Math.random();
   time = 0;

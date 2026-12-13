@@ -239,3 +239,33 @@ Deno.test("farmers fire from the animated driver rather than vehicle center", ()
   const d = Math.hypot(shot.x - e.x, shot.y - e.y);
   if (d < 30 || d > 38) throw Error("misaligned shot");
 });
+
+import { cityLength, cityStarts } from "./src/tour.ts";
+import { landmarks } from "./src/landmarks.ts";
+Deno.test("each city has bounded 3D scenery and playable aircraft waves", () => {
+  for (const [i, start] of cityStarts.entries()) {
+    const mesh = landmarks(i);
+    if (!mesh.length || mesh.length % 12 || !mesh.every(Number.isFinite)) {
+      throw Error("invalid scene");
+    }
+    for (let j = 0; j < mesh.length; j += 12) {
+      const y = mesh[j + 1] - start;
+      if (
+        y < 0 || y >= cityLength || mesh[j + 4] <= 0 || mesh[j + 5] <= 0 ||
+        mesh[j + 6] <= 0
+      ) throw Error("bad landmark dimensions");
+    }
+    const game = new Game(start);
+    game.shield = 30;
+    const seen = new Set<string>();
+    for (let tick = 0; tick < 80; tick++) {
+      run(game, .2);
+      for (const e of game.enemies) {
+        if (e.y > 0 && e.y < 900 && e.x > 0 && e.x < 600) seen.add(e.kind);
+      }
+    }
+    if (!seen.has("jet") || !seen.has("prop") || game.done) {
+      throw Error("missing flight");
+    }
+  }
+});

@@ -74,9 +74,23 @@
   em {
     color: #ff6936;
   }
+  #place {
+    position: absolute;
+    top: 8%;
+    left: 3.5%;
+    font-size: 2.7cqw;
+    letter-spacing: .16em;
+    text-shadow: 0 2px 3px #001426;
+    background: #041731cc;
+    padding: 1cqw;
+  }
+  #place:empty {
+    display: none;
+  }
   p {
     font-size: 2.1cqw;
     letter-spacing: .08em;
+    line-height: 1.7;
     margin: 5cqw auto 0;
     background: #041731cc;
     padding: 1.5cqw;
@@ -96,8 +110,8 @@
   </style>
   <main>
     <canvas width="900" height="1350"></canvas>
-    <header><span id="score">000000</span><b id="hull">◆◆◆◆◆</b><b id="loop">LOOP READY</b><span id="missile">MSL READY</span></header>
-    <section><b id="zone">00 / CORAL COAST</b><h1>TIDAL<br><em>STRIKE</em></h1><button disabled>LOADING</button><p>1 SEA · 2 CITY · 3 FARMS · 4 PEAKS<br>5 DUNES · 6 GLACIERS · 7 ICE FLOES</p></section>
+    <header><span id="score">000000</span><b id="hull">◆◆◆◆◆</b><b id="loop">LOOP READY</b><span id="missile">MSL READY</span></header><span id="place"></span>
+    <section><b id="zone">00 / CORAL COAST</b><h1>TIDAL<br><em>STRIKE</em></h1><button disabled>LOADING</button><p>1 SEA · 2 CITY · 3 FARMS · 4 PEAKS<br>5 DUNES · 6 GLACIERS · 7 ICE FLOES<br>8 LONDON · 9 PARIS · 0 NEW YORK · − ROME</p></section>
     <footer><span><b>WASD</b> MOVE</span><span><b>SPACE</b> FIRE</span><span><b>M</b> MISSILE</span><span><b>N</b> LOOP</span><span><b>P</b> PAUSE</span><span><b>R</b> RESET</span></footer>
   </main>
   <script>

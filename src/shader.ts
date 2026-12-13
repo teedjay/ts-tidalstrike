@@ -1,3 +1,4 @@
+import { tourShader, tourStart } from "./tour.ts";
 import { waveShader } from "./wave_models.ts";
 import { fighterShader } from "./fighter.ts";
 import { terrainShader } from "./terrain.ts";
@@ -21,6 +22,7 @@ fn noise(p:vec2f)->f32{
  let uv=(pos.xy/frame.zw-.5)/camera.z+.5;
  let p=vec2f(uv.x*600.+camera.y,frame.x-uv.y*900.);
  let t=frame.y;
+ if(p.y>=${tourStart}.){return vec4f(metro(p),1.);}
  let n=noise(p*.018);let m=noise(p*.065);let h=noise(p*.23);
  var d=2170.-p.y+65.*sin(p.x*.014);
  for(var i=0;i<4;i++){
@@ -56,6 +58,24 @@ struct Out{@builtin(position) pos:vec4f,@location(0) color:vec4f}
 }
 @fragment fn paint(in:Out)->@location(0) vec4f{return in.color;}
 ${cityShader}
+${tourShader}
+@vertex fn monument(@builtin(vertex_index) i:u32,@location(0) base:vec4f,@location(1) size:vec4f,@location(2) tint:vec4f)->Out{
+ let idx=i%36u;
+ let v=bankPart((cube(idx)-.5)*size.xyz,-size.w);
+ let c=cos(base.w);let s=sin(base.w);
+ let yaw=mat2x2f(c,s,-s,c);
+ var world=base.xyz+vec3f(yaw*v.xy,v.z);
+ let normals=array<vec3f,6>(vec3f(0,-1,0),vec3f(0,1,0),vec3f(-1,0,0),vec3f(1,0,0),vec3f(0,0,1),vec3f(0,0,-1));
+ let n=bankPart(normals[idx/6u],-size.w);
+ let light=dot(vec3f(yaw*n.xy,n.z),vec3f(-.55,.4,.86));
+ var color=vec4f(tint.rgb*(.68+.4*light),1.);
+ if(i>=36u){
+ world+=vec3f(.47,-.31,0.)*world.z;
+ world.z=0.;
+ color=vec4f(.04,.07,.17,.37);
+ }
+ return Out(project(world,false),color);
+}
 ${terrainShader}
 ${fighterShader}
 ${waveShader}
@@ -67,7 +87,15 @@ export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
     dstFactor: "one-minus-src-alpha",
   };
   return await Promise.all(
-    ["fullscreen", "model", "building", "mountain", "fighter", "wave"].map((
+    [
+      "fullscreen",
+      "model",
+      "building",
+      "mountain",
+      "fighter",
+      "wave",
+      "monument",
+    ].map((
       entryPoint,
       i,
     ) =>
@@ -81,7 +109,7 @@ export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
         vertex: {
           module,
           entryPoint,
-          buffers: i === 5
+          buffers: i === 5 || i === 6
             ? [{
               arrayStride: 48,
               stepMode: "instance",
@@ -115,7 +143,8 @@ export async function pipelines(device: GPUDevice, format: GPUTextureFormat) {
         },
         fragment: {
           module,
-          entryPoint: ["ocean", "paint", "facade", "rock", "paint", "paint"][i],
+          entryPoint:
+            ["ocean", "paint", "facade", "rock", "paint", "paint", "paint"][i],
           targets: [{
             format,
             blend: i

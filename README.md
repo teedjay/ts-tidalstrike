@@ -1,8 +1,9 @@
 # Tidal Strike
 
 Tidal Strike is a vertical arcade shooter with cel-shaded 3D graphics. Fly
-through seven regions, from tropical islands to polar ice fields. Dodge enemy
-formations, launch homing missiles, and loop over incoming fire.
+through eleven regions, from tropical islands to polar ice fields and four city
+flyovers. Dodge enemy formations, launch homing missiles, and loop over incoming
+fire.
 
 ## Requirements
 
@@ -37,12 +38,20 @@ local server above.
 
 ## Controls
 
-| Key     | Action                     |
-| ------- | -------------------------- |
-| W A S D | Move                       |
-| Space   | Launch or hold to fire     |
-| M       | Launch a homing missile    |
-| N       | Perform an evasive loop    |
-| P       | Pause or resume            |
-| R       | Restart                    |
-| 1–7     | Start in a specific region |
+| Key     | Action                                                                                |
+| ------- | ------------------------------------------------------------------------------------- |
+| W A S D | Move                                                                                  |
+| Space   | Launch or hold to fire                                                                |
+| M       | Launch a homing missile                                                               |
+| N       | Perform an evasive loop                                                               |
+| P       | Pause or resume                                                                       |
+| R       | Restart                                                                               |
+| 1–7     | Sea, coastal city, farms, peaks, dunes, glaciers, or ice floes                        |
+| 8       | London – Big Ben, Tower Bridge and the London Eye                                     |
+| 9       | Paris – Eiffel Tower, Louvre Pyramid and Arc de Triomphe                              |
+| 0       | New York – Statue of Liberty, Brooklyn Bridge, Empire State Building and Central Park |
+| -       | Rome – Colosseum, Pantheon and Roman aqueduct                                         |
+
+The four city stages follow the polar sea. Each combines landmarks in a stylized
+layout designed for the flight path. Press a stage key at any time to start a
+new run there.

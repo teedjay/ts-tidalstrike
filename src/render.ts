@@ -1,3 +1,5 @@
+import { landmarks } from "./landmarks.ts";
+import { cityLength, cityStarts, tourStart } from "./tour.ts";
 import { fishJumps, flightTime } from "./lakes.ts";
 import { settlements } from "./expedition.ts";
 import { islandLife } from "./islands.ts";
@@ -24,10 +26,11 @@ export async function createScene(
   canvas: { width: number; height: number },
   target: () => GPUTexture,
 ) {
-  const [sea, models, city, mountains, fighter, wave] = await pipelines(
-    device,
-    format,
-  );
+  const [sea, models, city, mountains, fighter, wave, monument] =
+    await pipelines(
+      device,
+      format,
+    );
   const frame = device.createBuffer({
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -79,6 +82,16 @@ export async function createScene(
       binding: 2,
       resource: { buffer: pose },
     }],
+  });
+  const metroCamera = uniforms(monument);
+  const districts = cityStarts.map((start, i) => {
+    const data = landmarks(i);
+    const buffer = device.createBuffer({
+      size: data.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(buffer, 0, data);
+    return { start, buffer, count: data.length / 12 };
   });
   const blocks = cityBlocks();
   const instances = device.createBuffer({
@@ -385,7 +398,7 @@ export async function createScene(
     pass.setPipeline(sea);
     pass.setBindGroup(0, group);
     pass.draw(3);
-    if (g.distance > 3300) {
+    if (g.distance > 3300 && g.distance < tourStart + 1100) {
       pass.setPipeline(mountains);
       pass.setBindGroup(0, terrain);
       pass.draw(54 * 58 * 6);
@@ -406,6 +419,16 @@ export async function createScene(
     if (enemies.length) {
       pass.setVertexBuffer(0, units);
       pass.draw(60, enemies.length / 8);
+    }
+    for (const district of districts) {
+      if (
+        g.distance < district.start - 200 ||
+        g.distance > district.start + cityLength + 1100
+      ) continue;
+      pass.setPipeline(monument);
+      pass.setBindGroup(0, metroCamera);
+      pass.setVertexBuffer(0, district.buffer);
+      pass.draw(72, district.count);
     }
     if (waveParts.length) {
       pass.setPipeline(wave);

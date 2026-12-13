@@ -1,3 +1,4 @@
+import { tourStart } from "./tour.ts";
 import { expeditionShader } from "./expedition.ts";
 import { lakeDistances } from "./lakes.ts";
 import { vent } from "./effects.ts";
@@ -120,6 +121,7 @@ struct Ridge{
  let normal=normalize(cross(dpdx(r.world),dpdy(r.world)));
  let light=dot(normal*sign(normal.z),normalize(vec3f(-.65,.5,.85)));
  let z=r.world.z;
+ if(r.world.y>=${tourStart}.){discard;}
  if(z<1.){discard;}
  var c=mix(vec3f(.13,.42,.22),vec3f(.56,.67,.25),smoothstep(10.,88.,z));
  if(z>92.){c=vec3f(.5,.49,.44);}

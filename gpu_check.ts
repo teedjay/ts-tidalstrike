@@ -1,3 +1,4 @@
+import { cityStarts } from "./src/tour.ts";
 import { createScene } from "./src/render.ts";
 import { feel, Game } from "./src/game.ts";
 Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
@@ -112,6 +113,14 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       const input = new Set(seconds < 3 ? ["Space"] : []);
       for (let i = 0; i < seconds * 120; i++) stage.step(1 / 120, input);
       draw(stage);
+    }
+    for (const start of cityStarts) {
+      for (const offset of [890, 1530]) {
+        const scene = new Game(start + offset);
+        scene.time = 4;
+        scene.y = 700;
+        draw(scene);
+      }
     }
     const error = await device.popErrorScope();
     if (error) throw Error(error.message);
