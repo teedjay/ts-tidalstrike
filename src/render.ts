@@ -1,3 +1,4 @@
+import { createTsunami } from "./tsunami.ts";
 import { arcadeText } from "./arcade.ts";
 import { robotPose } from "./loadout.ts";
 import { rounds } from "./projectiles.ts";
@@ -47,6 +48,7 @@ export async function createScene(
     size: 16,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const tsunami = await createTsunami(device, format, canvas, surge);
   const uniforms = (pipeline: GPURenderPipeline) =>
     device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
@@ -665,18 +667,22 @@ export async function createScene(
       0,
       new Float32Array([g.eyeX - offset, offset, zoom, 0]),
     );
+    const sweeping = g.tsunamiTime > 0;
     const bomb = g.loopTime ? undefined : g.bombWave;
     device.queue.writeBuffer(
       surge,
       0,
-      new Float32Array([
-        bomb?.x ?? g.x,
-        g.distance - (bomb?.y ?? g.y),
-        bomb ? bomb.age / .7 : progress,
-        g.loopTime ? feel.loopRadius : bomb?.radius ?? 0,
-      ]),
+      new Float32Array(
+        sweeping ? [offset, g.distance, g.tsunamiFront, -1] : [
+          bomb?.x ?? g.x,
+          g.distance - (bomb?.y ?? g.y),
+          bomb ? bomb.age / .7 : progress,
+          g.loopTime ? feel.loopRadius : bomb?.radius ?? 0,
+        ],
+      ),
     );
     const encoder = device.createCommandEncoder();
+    const output = target().createView();
     const pass = encoder.beginRenderPass({
       depthStencilAttachment: {
         view: depth,
@@ -685,14 +691,14 @@ export async function createScene(
         depthStoreOp: "discard",
       },
       colorAttachments: [{
-        view: target().createView(),
+        view: sweeping ? tsunami.view : output,
         loadOp: "clear",
         storeOp: "store",
       }],
     });
     pass.setPipeline(sea);
     pass.setBindGroup(0, group);
-    pass.draw(g.loopTime || bomb ? 96 * 144 * 6 : 3);
+    pass.draw(sweeping || g.loopTime || bomb ? 96 * 144 * 6 : 3);
     if (g.distance > 3300 && g.distance < tourStart + 1100) {
       pass.setPipeline(mountains);
       pass.setBindGroup(0, terrain);
@@ -749,6 +755,7 @@ export async function createScene(
       pass.draw(36, text.length / 12);
     }
     pass.end();
+    if (sweeping) tsunami.draw(encoder, output);
     device.queue.submit([encoder.finish()]);
   };
 }

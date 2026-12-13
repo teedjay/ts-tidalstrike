@@ -21,6 +21,7 @@ export const feel = {
   countdown: 9,
   loop: 1.15,
   loopRadius: 250,
+  tsunami: 1,
   loopCooldown: 2.6,
 };
 export type Point = { x: number; y: number };
@@ -71,6 +72,18 @@ export class Game {
   loopCooldown = 0;
   gear = new Loadout();
   lives = 3;
+  tsunamiTime = 0;
+  // Signed diagonal distance from the bottom left. Leave room for trailing foam.
+  get tsunamiFront() {
+    return (1 - this.tsunamiTime / feel.tsunami) * 1940 - 60;
+  }
+  launchTsunami() {
+    this.tsunamiTime = feel.tsunami;
+    this.missile = feel.tsunami + .25;
+    this.bombWave = undefined;
+    this.sound(74, 370, .77);
+    this.sound(330, 42, 1.1);
+  }
   deathTime = -1;
   bombWave?: Point & { age: number; radius: number };
   get waiting() {
@@ -141,22 +154,40 @@ export class Game {
     }
   }
 
+  private dissolve(s: Shot) {
+    const round = isRound(s.kind) ? rounds[s.kind] : undefined;
+    const r = round?.radius ?? (s.kind === "rock" ? 19 : 7);
+    this.effects.emit(
+      "dissolve",
+      s.x,
+      s.y,
+      s.vx * .07,
+      s.vy * .07 - feel.scroll,
+      .36,
+      r,
+      round?.core ?? (s.kind === "laser" ? 0x39ffff : 0xffae30),
+    );
+  }
+  private sweepTsunami(dt: number) {
+    this.tsunamiTime = Math.max(0, this.tsunamiTime - dt);
+    const front = this.tsunamiFront;
+    const reached = (p: Point) => p.x - this.cameraX + 900 - p.y <= front;
+    this.shots = this.shots.filter((s) => {
+      if (front < 1500 && !reached(s)) return true;
+      this.dissolve(s);
+      return false;
+    });
+    this.enemies = this.enemies.filter((e) => {
+      if (
+        e.y < 0 || e.y > 900 || Math.abs(e.x - this.cameraX - 300) > 300 ||
+        !reached(e)
+      ) return true;
+      this.destroy(e, true);
+      return false;
+    });
+  }
   private sweepLoop() {
-    // Convert every shot to a short-lived visual before any collision tests.
-    for (const s of this.shots) {
-      const round = isRound(s.kind) ? rounds[s.kind] : undefined;
-      const r = round?.radius ?? (s.kind === "rock" ? 19 : 7);
-      this.effects.emit(
-        "dissolve",
-        s.x,
-        s.y,
-        s.vx * .07,
-        s.vy * .07 - feel.scroll,
-        .36,
-        r,
-        round?.core ?? (s.kind === "laser" ? 0x39ffff : 0xffae30),
-      );
-    }
+    for (const s of this.shots) this.dissolve(s);
     this.shots.length = 0;
     const count = this.enemies.length;
     this.enemies = this.enemies.filter((e) => {
@@ -340,7 +371,7 @@ export class Game {
       this.x = Math.max(-120, Math.min(720, this.x + this.vx * dt));
       this.y = Math.max(50, Math.min(855, this.y + this.vy * dt));
       this.gear.update(this, dt);
-      if (!this.loopTime) this.gear.fire(this, dt, keys);
+      if (!this.loopTime && !this.tsunamiTime) this.gear.fire(this, dt, keys);
     }
     for (const e of this.enemies) {
       if (e.lane) {
@@ -472,6 +503,7 @@ export class Game {
       }
     }
     if (this.loopTime > 0) this.sweepLoop();
+    if (this.tsunamiTime > 0) this.sweepTsunami(dt);
     for (const s of this.shots) {
       if (s.life <= 0) continue;
       if (s.kind === "rocket" || s.kind === "seeker") guide(this, s);
@@ -501,7 +533,7 @@ export class Game {
       }
       if (s.kind === "rock" || isRound(s.kind)) {
         if (
-          !this.loopTime && this.shield <= 0 &&
+          !this.loopTime && !this.tsunamiTime && this.shield <= 0 &&
           Math.hypot(s.x - this.x, s.y - this.y) <
             (s.kind === "rock" ? 29 : 6 + rounds[s.kind].radius)
         ) {

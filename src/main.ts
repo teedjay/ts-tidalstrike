@@ -1,4 +1,4 @@
-import { primaryNames, secondaryNames } from "./loadout.ts";
+import { primaryNames } from "./loadout.ts";
 import { cities, cityLength, cityStarts, tourStart } from "./tour.ts";
 import { Game } from "./game.ts";
 import { renderer } from "./render.ts";
@@ -119,8 +119,8 @@ async function main() {
       lives.textContent = "LIVES ×" + game.lives;
       primary.textContent = "SPACE  " + primaryNames[gear.primary];
       power.textContent = "PWR " + gear.power;
-      missile.textContent = "M  " + secondaryNames[gear.secondary] +
-        (gear.secondary === 2
+      missile.textContent = "M  " + gear.secondaryName +
+        (gear.secondaryName === "ROBOT"
           ? " ×" + gear.robots
           : game.missile > 0
           ? " " + game.missile.toFixed(1) + "s"

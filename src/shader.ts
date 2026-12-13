@@ -10,6 +10,11 @@ export const shader = `
 // Center in map coordinates, normalized loop time and gameplay radius.
 fn groundLift(p:vec2f)->f32{
  if(surge.w==0.){return 0.;}
+ if(surge.w<0.){
+ let d=surge.z-(p.x-surge.x+900.+p.y-surge.y);
+ let heights=1.-smoothstep(vec3f(0.),vec3f(73.),abs(vec3f(d)-vec3f(28.,140.,248.)));
+ return dot(heights,vec3f(38.,22.,10.))*mix(1.,.62,smoothstep(${tourStart}.-120.,${tourStart}.+120.,p.y));
+ }
  let r=distance(p,surge.xy);
  if(r>surge.w+30.){return 0.;}
  let front=surge.z*(surge.w+260.)-10.;

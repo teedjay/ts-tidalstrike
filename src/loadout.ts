@@ -62,8 +62,10 @@ export class Loadout {
   private chime = 0;
   private nextPrimary = true;
   private robotTimer = 0;
-  private get secondaryLimit() {
-    return this.robots >= robotLimit ? 1 : 2;
+  get secondaryName() {
+    return this.secondary === 2 && this.robots === robotLimit
+      ? "TSUNAMI"
+      : secondaryNames[this.secondary];
   }
   private remember() {
     for (const key of ["primary", "secondary", "power", "robots"] as const) {
@@ -74,11 +76,11 @@ export class Loadout {
     const size = enemySize(e);
     let kind: Prize = size < 23 ? "medal" : "power";
     if (size >= 29) {
-      if (this.primary === 3 && this.secondary === this.secondaryLimit) {
+      if (this.primary === 3 && this.secondary === 2) {
         kind = this.robots < robotLimit ? "robot" : "power";
       } else {
         kind = this.primary < 3 &&
-            (this.nextPrimary || this.secondary === this.secondaryLimit)
+            (this.nextPrimary || this.secondary === 2)
           ? "primary"
           : "secondary";
         this.nextPrimary = kind === "secondary";
@@ -124,21 +126,18 @@ export class Loadout {
       const key = p.kind === "robot" ? "robots" : p.kind;
       const cap = {
         primary: 3,
-        secondary: this.secondaryLimit,
+        secondary: 2,
         power: 5,
         robots: robotLimit,
       }[key];
       if (p.recovery) this[key] = Math.max(this[key], p.recovery);
       else if (this[key] < cap) this[key]++;
-      else if (key === "primary" && this.secondary < this.secondaryLimit) {
+      else if (key === "primary" && this.secondary < 2) {
         this.secondary++;
       } else if (key === "secondary" && this.primary < 3) this.primary++;
       else if (this.power < 5) this.power++;
       else g.score += 500;
-      if (this.robots === robotLimit) {
-        this.secondary = Math.min(this.secondary, 1);
-        this.best.secondary = Math.min(this.best.secondary, 1);
-      }
+
       this.remember();
     }
     this.message = p.recovery
@@ -148,7 +147,7 @@ export class Loadout {
       : this.primary > previous.primary
       ? primaryNames[this.primary]
       : this.secondary > previous.secondary
-      ? secondaryNames[this.secondary]
+      ? this.secondaryName
       : this.robots > previous.robots
       ? "ROBOT ×" + this.robots
       : "POWER " + this.power;
@@ -203,15 +202,17 @@ export class Loadout {
       if (this.secondary === 2) {
         if (this.robots < robotLimit) {
           this.robots++;
-          // The deployment is spent. Recover the robot itself after a death.
-          this.secondary = 0;
-          this.best.secondary = 0;
-          this.remember();
           this.message = "ROBOT ×" + this.robots;
-          this.messageUntil = g.time + .85;
           g.sound(430, 1250, .3);
-        } else this.robotTimer = 0;
-        g.missile = .86 * cooldown;
+          g.missile = .86 * cooldown;
+        } else {
+          g.launchTsunami();
+          this.message = "TSUNAMI";
+        }
+        this.messageUntil = g.time + .85;
+        this.secondary = 0;
+        this.best.secondary = 0;
+        this.remember();
       } else {
         g.missile = 1.35 * cooldown;
         g.sound(110, 580, .32);
@@ -226,6 +227,7 @@ export class Loadout {
         });
       }
     }
+    if (g.tsunamiTime > 0) return;
     this.robotTimer -= dt;
     if (this.robots && this.robotTimer <= 0) {
       this.robotTimer = .18 - this.power * .014;

@@ -227,6 +227,35 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
       nine.filter((p, i) => p !== eight[i]).length < 500 ||
       eight.filter((p, i) => p !== over[i]).length < 3000
     ) throw Error("Missing countdown or game over text");
+    // With the scene frozen the crest must move between opposite corners.
+    Object.assign(game, new Game(2900), { time: 3, enemies: [], y: 550 });
+    const still = await capture(300);
+    const waveAt = async (front: number) => {
+      game.tsunamiTime = feel.tsunami * (1 - (front + 60) / 1940);
+      return await capture(300);
+    };
+    const earlyWave = await waveAt(235), lateWave = await waveAt(1385);
+    for (
+      const [x, y, near, far] of [[60, 790, earlyWave, lateWave], [
+        540,
+        110,
+        lateWave,
+        earlyWave,
+      ]] as const
+    ) {
+      let moved = 0, quiet = 0;
+      for (let i = -14; i <= 14; i++) {
+        for (let j = -14; j <= 14; j++) {
+          const k = (Math.round(y * height / 900) + i) * width +
+            Math.round(x * width / 600) + j;
+          if (still[k] !== near[k]) moved++;
+          if (still[k] !== far[k]) quiet++;
+        }
+      }
+      if (moved < 500 || quiet > 100) {
+        throw Error("Incorrect tsunami front " + [x, y, moved, quiet]);
+      }
+    }
     const error = await device.popErrorScope();
     if (error) throw Error(error.message);
     const fraction = left.filter((pixel, i) => pixel !== right[i]).length /

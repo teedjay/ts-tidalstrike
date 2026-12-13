@@ -830,7 +830,7 @@ Deno.test("Robots pulse independently and fire outward from their moving positio
   }
 });
 
-Deno.test("A spent deployment restores the robot, and a full fleet keeps bombs usable", () => {
+Deno.test("A full fleet upgrades to a diagonal tsunami then returns to missiles", () => {
   const g = new Game();
   g.time = 2;
   g.y = 700;
@@ -847,8 +847,40 @@ Deno.test("A spent deployment restores the robot, and a full fleet keeps bombs u
   for (let i = 0; i < 2; i++) {
     g.gear.drops.push({ x: g.x, y: g.y, kind: "secondary", age: 0 });
   }
-  run(g, .02, "KeyM");
-  if (!g.shots.some((s) => s.kind === "bomb")) {
-    throw Error("Unusable secondary at fleet limit");
+  run(g, .01);
+  if (g.gear.secondaryName !== "TSUNAMI") {
+    throw Error("Missing tsunami upgrade");
   }
+  g.x = 560;
+  const left = g.cameraX;
+  const gun = new Game().enemies.find((e) => e.kind === "gun")!;
+  g.enemies = [[45, 760], [300, 430], [560, 40], [800, 400], [150, -500]].map((
+    [x, y],
+  ) => ({ ...gun, x: x + left, y, delay: 9 }));
+  for (const e of g.enemies.slice(0, 3)) {
+    g.shots.push({ x: e.x, y: e.y, kind: "red", vx: 0, vy: 0, life: 5 });
+  }
+  run(g, .22, "KeyM");
+  if (
+    g.gear.secondary !== 0 || g.gear.robots !== robotLimit || !g.tsunamiTime
+  ) throw Error("Tsunami activation");
+  const check = (kills: number) => {
+    if (
+      g.score !== kills * 100 || g.enemies.length !== 5 - kills ||
+      g.shots.filter((s) => s.kind === "red").length !== 3 - kills
+    ) throw Error("Incorrect diagonal sweep at " + kills);
+  };
+  check(1);
+  run(g, .3);
+  check(2);
+  run(g, .44);
+  check(3);
+  if (g.shots.length || g.crashes.length !== 3 || g.gear.drops.length !== 3) {
+    throw Error("Screen clear lost rewards");
+  }
+  run(g, .4, "KeyM");
+  if (
+    g.tsunamiTime || !g.shots.some((s) => s.kind === "rocket") ||
+    !g.shots.some((s) => s.kind === "bot")
+  ) throw Error("Missiles and robots did not resume");
 });
