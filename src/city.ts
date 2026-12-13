@@ -141,7 +141,8 @@ struct Surface{
  @builtin(position) pos:vec4f,
  @location(0) local:vec3f,
  @location(1) @interpolate(flat) face:u32,
- @location(2) @interpolate(flat) material:u32
+ @location(2) @interpolate(flat) material:u32,
+ @location(3) elevation:f32
 }
 fn project(world:vec3f,enemy:bool)->vec4f{
  let ground=vec2f(world.x-camera.y,frame.x-world.y);
@@ -169,25 +170,34 @@ fn cube(idx:u32)->vec3f{
  let local=cube(idx%30u)*size;
  let rot=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
  var world=base+vec3f(rot*(local.xy-size.xy*.5),local.z);
+ let elevation=world.z;
+ // Compress underwater depth into the available range behind the surface.
+ world.z=max(world.z,world.z*.42);
  // Project the top and sides onto the street in the direction of sunlight.
  if(idx>=30u){
  world+=vec3f(.43,-.32,0.)*world.z;
  world.z=0.;
  }
- return Surface(project(world,material>=10. && material<17. && idx<30u),local,select(face,5u,idx>=30u),u32(material));
+ return Surface(project(world,material>=10. && material<17. && idx<30u),local,select(face,5u,idx>=30u),u32(material),elevation);
 }
 @fragment fn facade(s:Surface)->@location(0) vec4f{
- if(s.material==29u && s.face==5u){discard;}
+ if(s.face==5u && (s.material==29u || s.elevation<0.)){discard;}
  if(s.face>=5u){return vec4f(.015,.055,.11,.44);}
  let mat=s.material;
  if(mat>=17u){
- let paint=array<vec3f,17>(
+ let paint=array<vec3f,22>(
  vec3f(.43,.2,.09),vec3f(1.,.8,.39),vec3f(.87,.53,.19),vec3f(1.,.97,.84),
  vec3f(.03,.88,.78),vec3f(1.,.35,.23),vec3f(.06,.52,.22),vec3f(.51,.8,.16),
  vec3f(.99,.64,.4),vec3f(.17,.08,.06),vec3f(.1,.12,.2),vec3f(1.,.29,.01),
- vec3f(.93,.96,1.),vec3f(.05,.33,.66),vec3f(.48,.76,.94),vec3f(.97,.99,1.),vec3f(.33,.26,.27));
+ vec3f(.93,.96,1.),vec3f(.05,.33,.66),vec3f(.48,.76,.94),vec3f(.97,.99,1.),vec3f(.33,.26,.27),
+ vec3f(.95,.045,.055),vec3f(1.,.77,.015),vec3f(.045,.05,.09),vec3f(.16,.36,.49),vec3f(.05,.68,.5));
  var color=paint[mat-17u]*array<f32,5>(.73,.94,1.,.56,1.)[s.face];
  if(mat==18u||mat==19u){color*=.87+.16*hash(floor(s.local.xy*vec2f(.55,.12)));}
+ if(s.elevation<0.){
+ let depth=smoothstep(0.,25.,-s.elevation);
+ let tint=mix(color,vec3f(.005,.095,.19),smoothstep(0.,10.,-s.elevation)*.88);
+ return vec4f(tint,1.-.34*depth);
+ }
  return vec4f(color,select(1.,.42,mat==29u));
  }
  if(mat>=10u){

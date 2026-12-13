@@ -383,3 +383,57 @@ Deno.test("Each desert and igloo village has activity at its gathering spots", (
     }
   }
 });
+
+import { lionMotion, seaLions } from "./src/sea_lions.ts";
+import { traffic } from "./src/traffic.ts";
+
+Deno.test("Sea lions haul out, leap and stay visible throughout each dive", () => {
+  let prev = lionMotion(0), land = false, jump = false, deep = false;
+  for (let frame = 1; frame <= 15 * 60; frame++) {
+    const t = frame / 60, now = lionMotion(t);
+    const radius = Math.hypot(now.x, .69 * now.y);
+    if (radius < 90 && now.z === 0) land = true;
+    if (now.z > 18) jump = true;
+    if (now.z < -22 && radius > 126) deep = true;
+    if (Math.hypot(now.x - prev.x, now.y - prev.y, now.z - prev.z) > 4) {
+      throw Error("Discontinuous dive at " + t);
+    }
+    let bodies = 0;
+    seaLions(
+      () => (_u, _v, _z, _w, _d, _h, color) => {
+        if (color === 33) bodies++;
+      },
+      0,
+      0,
+      t,
+    );
+    if (bodies !== 3) throw Error("Missing sea lion at " + t);
+    prev = now;
+  }
+  if (!land || !jump || !deep) throw Error("Incomplete sea lion cycle");
+});
+
+Deno.test("All four cities carry moving two-way traffic on the correct side", () => {
+  for (const [city, start] of cityStarts.entries()) {
+    const sample = (t: number) => {
+      const row = city === 2 ? 800 : 100;
+      const cars: number[] = [];
+      traffic(start + 950, t, (x, y, yaw) => {
+        const offset = y - start - row;
+        if (Math.abs(offset) < 10) {
+          if (offset * Math.sin(yaw) * (city === 0 ? -1 : 1) >= 0) {
+            throw Error("Wrong lane");
+          }
+          cars.push(x);
+        }
+        return () => {};
+      });
+      return cars;
+    };
+    const cars = sample(1), later = sample(1.1);
+    if (
+      cars.length < 2 || !cars.some((x, i) => x < later[i]) ||
+      !cars.some((x, i) => x > later[i])
+    ) throw Error("Stopped traffic");
+  }
+});

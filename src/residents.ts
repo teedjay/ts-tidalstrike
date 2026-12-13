@@ -1,3 +1,5 @@
+import { seaLions } from "./sea_lions.ts";
+import { traffic } from "./traffic.ts";
 import { campCenter } from "./expedition.ts";
 import { cityStarts } from "./tour.ts";
 
@@ -17,6 +19,17 @@ const wood = 17,
   white = 32,
   gray = 33;
 
+export type Part = (
+  u: number,
+  v: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  color: number,
+  angle?: number,
+) => void;
+export type Pose = (x: number, y: number, yaw: number, scale?: number) => Part;
 // Decorative actors use the building pass. Local forward is negative map Y.
 export function residents(distance: number, time: number) {
   const data: number[] = [];
@@ -45,7 +58,6 @@ export function residents(distance: number, time: number) {
       );
     };
   }
-  type Part = ReturnType<typeof pose>;
   function person(part: Part, coat: number, hat: number, stride = 0) {
     for (const k of [-1, 1]) {
       part(k * 3, k * stride, 0, 4, 6, 6, ink);
@@ -260,64 +272,7 @@ export function residents(distance: number, time: number) {
       scientist(4 * sin(t * 4), -9, 14, 2, 8, 2, ink, .5);
       scientist(0, 16, 0, 21, 13, 11, honey);
       scientist(0, 16, 11, 4, 13, 1, ink);
-      // Stagger dives around the floe. Foam remains visible underwater.
-      for (let j = 0; j < 3; j++) {
-        const a = t * .42 + j * 2 * PI / 3;
-        const p = pose(
-          x + 143 * cos(a),
-          y + 207 * sin(a),
-          atan2(-143 * sin(a), -207 * cos(a)),
-        );
-        const phase = t * 1.65 + j * 2.1;
-        const lift = sin(phase);
-        const z = 22 * Math.max(0, lift) ** 3;
-        for (const k of [-1, 1]) {
-          for (let n = 0; n < 4; n++) {
-            const f = (time * 1.8 + n / 4) % 1;
-            p(
-              k * (6 + 12 * f),
-              8 + 34 * f,
-              .5,
-              4,
-              9 - 7 * f,
-              1,
-              n % 2 ? white : ice,
-              -k * .4,
-            );
-            if (Math.abs(lift) < .5) {
-              p(
-                k * (9 + n * 3),
-                n * 6 - 10,
-                14 * (1 - 4 * lift * lift) * sin(.8 * n),
-                3,
-                3,
-                3,
-                white,
-              );
-            }
-          }
-        }
-        if (lift < -.55) continue;
-        const h = Math.min(1, (lift + .55) * 3);
-        p(0, 0, z, 15, 29, 9 * h, gray);
-        p(0, -13, z + 6 * h, 14, 14, 9 * h, hair);
-        p(0, -20, z + 9 * h, 10, 7, 5 * h, straw);
-        p(0, -23, z + 13 * h, 5, 3, 3 * h, ink);
-        for (const k of [-1, 1]) {
-          p(
-            k * 10,
-            -3,
-            z + 3 * h,
-            13,
-            6,
-            3 * h,
-            ink,
-            k * (.65 + .46 * sin(phase * 4)),
-          );
-          p(k * 4, 16, z, 6, 10, 4 * h, ink, k * .45);
-          p(k * 4, -16, z + 15 * h, 2, 2, 2 * h, white);
-        }
-      }
+      seaLions(pose, x, y, t);
     }
   }
   // Paddleboarders off the island beaches.
@@ -590,5 +545,6 @@ export function residents(distance: number, time: number) {
       p(0, -10, 12, 5, 3, 4, ice);
     }
   }
+  traffic(distance, time, pose);
   return new Float32Array(data);
 }
