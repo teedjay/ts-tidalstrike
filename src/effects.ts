@@ -17,6 +17,7 @@ type Particle = Point & {
   life: number;
   total: number;
   size: number;
+  tone: number;
 };
 export const vent = { x: 160, d: 5100, z: 145 };
 export class Effects {
@@ -29,8 +30,9 @@ export class Effects {
     vy: number,
     total: number,
     size: number,
+    tone = 0,
   ) {
-    this.particles.push({ kind, x, y, vx, vy, total, life: total, size });
+    this.particles.push({ kind, x, y, vx, vy, total, life: total, size, tone });
   }
   wake(p: Point, heading: number, small: boolean) {
     const x = Math.sin(heading), y = Math.cos(heading);

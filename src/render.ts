@@ -187,6 +187,12 @@ export async function createScene(
       }
     }
   }
+  const smokeColors = [
+    [0x19182e, 0x625976, 0xb9afbc],
+    [0x16151a, 0x312e32, 0x696264],
+    [0x56372c, 0x876054, 0xdbab80],
+    [0x414957, 0x778599, 0xd6e3e6],
+  ];
   const white = 0xf2fcff, orange = 0xff5926;
   const lettering = [
     "1110 0110 1001 0111 1",
@@ -307,6 +313,35 @@ export async function createScene(
       }
       splash(x + dir * 46, y, age - flightTime, 1);
     }
+    // Waterline rings sit behind the floating hulls.
+    for (const c of g.crashes) {
+      const age = c.age - c.duration;
+      if (age < 0 || Math.abs(c.x - offset - 300) > 430) continue;
+      if (c.floating) {
+        const phase = age * (.54 + .17 * c.haze);
+        for (let j = 0; j < 2; j++) {
+          const f = (phase + j * .5) % 1;
+          const r = (30 + f * 54) * c.size;
+          set(c.x, c.y, 1, .72);
+          for (let i = 0; i < 26; i++) {
+            const a = i * Math.PI / 13, b = a + .22;
+            const u = r + 1.4 * Math.sin(3 * a + age * 2);
+            const v = u + 3.5 * (1 - f);
+            poly(
+              tint(0xc2ffff, (1 - f) * (.72 + .23 * Math.cos(i * 3 + c.phase))),
+              u * Math.cos(a),
+              u * Math.sin(a),
+              u * Math.cos(b),
+              u * Math.sin(b),
+              v * Math.cos(b),
+              v * Math.sin(b),
+              v * Math.cos(a),
+              v * Math.sin(a),
+            );
+          }
+        }
+      }
+    }
     const surfaceCount = index / 3;
     if (visible) {
       const span = 1 - .22 * lift;
@@ -362,6 +397,13 @@ export async function createScene(
     }
     if (scenery.length) device.queue.writeBuffer(sceneryBuffer, 0, scenery);
     const enemies = enemyBlocks(g);
+    for (const c of g.crashes) {
+      if (c.age < c.duration) continue;
+      set(c.x, c.y);
+      const pulse = .5 + .5 * Math.sin(c.phase + c.age * 6);
+      puff(tint(0xff4700, .13 + .11 * pulse), c.size * (19 + 7 * pulse));
+      puff(tint(0xff8c12, .36 + .26 * pulse), c.size * (6 + 4 * pulse));
+    }
     if (enemies.length) device.queue.writeBuffer(units, 0, enemies);
     for (const p of g.effects.particles) {
       if (p.kind === "foam" || Math.abs(p.x - offset - 300) > 550) continue;
@@ -370,11 +412,12 @@ export async function createScene(
       set(p.x, p.y, 1, 1, Math.atan2(p.vy, p.vx));
       switch (p.kind) {
         case "smoke": {
+          const [shade, body, highlight] = smokeColors[p.tone];
           const size = r * (1.22 - t);
-          puff(tint(0x19182e, t * .92), size);
-          puff(tint(0x625976, t * .95), size * .83);
+          puff(tint(shade, t * .92), size);
+          puff(tint(body, t * .95), size * .83);
           set(p.x - size * .2, p.y - size * .35);
-          puff(tint(0xb9afbc, t * .78), size * .44);
+          puff(tint(highlight, t * .78), size * .44);
           break;
         }
         case "flash": {

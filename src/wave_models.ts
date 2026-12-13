@@ -31,12 +31,12 @@ function debris(data: number[], c: Crash) {
     data.push(c.x + x, c.y + y, angle, spin, 0, 0, z, color + 16.9, w, d, 4, 0);
   };
   // Torn panels tumble out during the fall, followed by a radial impact burst.
-  for (let i = 0; i < 18; i++) {
-    const early = i < 9;
+  for (let i = 0; i < (c.duration ? 18 : 5); i++) {
+    const early = c.duration > 0 && i < 9;
     const release = early ? .08 + i * .092 : 1;
     const life = c.age - c.duration * release;
     if (life < 0) continue;
-    const a = i * 2.4 + c.side;
+    const a = i * 2.4 + c.phase;
     const f = Math.min(1, life / (.46 + i % 4 * .09));
     const r = (early ? 16 : 0) +
       (1 - (1 - f) ** 2) * (35 + i % 5 * 14) * c.size;
@@ -57,6 +57,38 @@ function debris(data: number[], c: Crash) {
   }
   if (age < 0) return;
   const h = c.heading;
+  if (!c.duration) {
+    const s = c.size;
+    const hull = c.kind === "boat" || c.kind === "kayak";
+    const rotor = c.kind === "scout" || c.kind === "wasp";
+    piece(0, 0, 38 * s, 48 * s, h, .12, ink, 1);
+    piece(0, 0, 24 * s, 39 * s, h, -.36, slate, 5);
+    for (const k of [-1, 1]) {
+      piece(
+        k * 16 * s * Math.cos(h),
+        -k * 16 * s * Math.sin(h),
+        8 * s,
+        (hull ? 48 : 32) * s,
+        h + k * .28,
+        0,
+        ink,
+        6,
+      );
+    }
+    if (rotor) piece(0, 0, 64 * s, 5 * s, h + .48, .1, slate, 9);
+    piece(2, 0, 12 * s, 16 * s, h, .24, ink, 10);
+    piece(
+      -3,
+      1,
+      7 * s,
+      10 * s,
+      h,
+      0,
+      Math.sin(age * 7 + c.phase) > .2 ? orange : red,
+      14,
+    );
+    return;
+  }
   const water = c.kind === "boat" || c.kind === "cutter";
   const width = c.size * (c.airborne ? 34 : 39);
   for (let i = 0; i < 7; i++) {
@@ -68,7 +100,7 @@ function debris(data: number[], c: Crash) {
       22,
       a,
       0,
-      water ? slate : ink,
+      c.floating ? slate : ink,
       -9,
     );
   }
@@ -172,7 +204,7 @@ function debris(data: number[], c: Crash) {
       3,
       a,
       0,
-      age < 2.8 && Math.sin(c.age * 9 + i) > 0 ? gold : red,
+      Math.sin(c.age * 9 + i + c.phase) > 0 ? gold : red,
       15,
     );
   }

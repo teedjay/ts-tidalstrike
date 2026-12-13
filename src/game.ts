@@ -433,9 +433,9 @@ export class Game {
         this.burst(s, 4);
         if (e.hp <= 0) {
           this.score += 100;
-          const falling = crash(e);
-          if (falling) {
-            this.crashes.push(falling);
+          const falling = crash(e, this.distance, this.time);
+          this.crashes.push(falling);
+          if (falling.duration) {
             this.effects.emit("flash", e.x, e.y, 0, 0, .18, 42);
             this.sound(550, 62, falling.duration);
           } else {

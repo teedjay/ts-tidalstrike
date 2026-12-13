@@ -109,7 +109,7 @@ Deno.test("boat routes clear the islands and enter from both sides and the top",
   }
   if (entries.size !== 3) throw Error("missing formation");
 });
-Deno.test("wake, explosion and smoke dissipate", () => {
+Deno.test("wake and explosion particles dissipate while wrecks keep smoking", () => {
   const g = new Game();
   run(g, 2.57, "Space");
   for (const kind of ["foam", "flash", "fire", "spark", "smoke"]) {
@@ -118,8 +118,12 @@ Deno.test("wake, explosion and smoke dissipate", () => {
     }
   }
   g.enemies = [];
+  const initial = new Set(g.effects.particles);
   run(g, 2);
-  if (g.effects.particles.length) throw Error("particles persisted");
+  if (
+    g.effects.particles.some((p) => initial.has(p)) ||
+    !g.effects.particles.some((p) => p.kind === "smoke")
+  ) throw Error("Unexpected wreck particle lifetime");
 });
 Deno.test("active crater emits smoke and lava before launching two rock volleys", () => {
   const g = new Game(4920);
@@ -478,7 +482,7 @@ Deno.test("City drivers turn smoothly, park, collide and move on", () => {
   }
 });
 
-Deno.test("Large enemies score once, shed pieces and leave a map-fixed smoking wreck", () => {
+Deno.test("Large enemies score once, shed pieces and leave a smoking wreck", () => {
   for (
     const kind of [
       "airship",
@@ -533,7 +537,8 @@ Deno.test("Large enemies score once, shed pieces and leave a map-fixed smoking w
     const d = g.distance - c.y;
     run(g, 2.5);
     if (
-      Math.abs(g.distance - c.y - d) > .001 || g.score !== 100 ||
+      Math.abs(g.distance - c.y - d) > (c.floating ? 7.1 : .001) ||
+      g.score !== 100 ||
       !waveModels(g).length || !g.effects.particles.some((p) =>
         p.kind === "smoke"
       )
@@ -542,5 +547,37 @@ Deno.test("Large enemies score once, shed pieces and leave a map-fixed smoking w
     if (g.crashes.length || g.effects.particles.length) {
       throw Error("Wreck not collected " + kind);
     }
+  }
+});
+
+import { crash, waterAt } from "./src/crashes.ts";
+Deno.test("Water impacts float and turn while small land wrecks remain anchored", () => {
+  if (
+    !waterAt(300, 250, 0) || waterAt(150, 700, 0) || !waterAt(300, 10500, 0) ||
+    waterAt(80, 9980, 0) || !waterAt(40, 3800, 0)
+  ) throw Error("Water mask");
+  const g = new Game();
+  g.distance = 1000;
+  const e = g.enemies.find((e) => e.kind === "gun")!;
+  g.enemies = [];
+  const sea = crash({ ...e, x: 300, y: 300 }, 1000, 0);
+  const land = crash({ ...e, x: 150, y: 300 }, 1000, 0);
+  g.crashes = [sea, land];
+  const heading = land.heading;
+  let bob = 0, turn = 0;
+  for (let i = 0; i < 30; i++) {
+    run(g, .1);
+    if (
+      Math.abs(land.y - g.distance + 700) > .001 || land.x !== 150 ||
+      land.heading !== heading
+    ) throw Error("Ground wreck moved");
+    bob = Math.max(bob, Math.abs(sea.y - g.distance + 700));
+    turn = Math.max(
+      turn,
+      Math.abs(sea.heading - sea.initialHeading - sea.twist),
+    );
+  }
+  if (bob < 1 || bob > 3.51 || turn < .06 || !waveModels(g).length) {
+    throw Error("Missing floating debris");
   }
 });
