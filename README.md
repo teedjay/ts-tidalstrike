@@ -67,7 +67,8 @@ seconds of protection. After **GAME OVER**, press **Space** to start a new run.
 | Space   | Launch, continue or hold to fire                                                      |
 | M       | Use the current secondary weapon                                                      |
 | N       | Loop to clear all shots and destroy nearby enemies                                    |
-| P       | Pause or resume                                                                       |
+| Esc     | Pause or resume                                                                       |
+| Q       | Quit to the title screen while paused                                                 |
 | R       | Restart                                                                               |
 | 1–7     | Sea, coastal city, farms, peaks, dunes, glaciers, or ice floes                        |
 | 8       | London – Big Ben, Tower Bridge and the London Eye                                     |

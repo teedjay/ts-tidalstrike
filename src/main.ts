@@ -12,6 +12,8 @@ const starts = [0, 2220, 3260, 4410, 5980, 7860, 9780, ...cityStarts];
 const panel = document.querySelector("section")!,
   button = document.querySelector("button")!,
   title = document.querySelector("h1")!;
+const titleMarkup = title.innerHTML;
+const pauseLabel = document.querySelector("#pauseLabel")!;
 const updateOsd = createOsd();
 const score = document.querySelector("#score")!,
   hull = document.querySelector("#hull")!;
@@ -34,6 +36,7 @@ function play(reset = false, startDistance = 0) {
     game.sound = audio.play;
   }
   paused = false;
+  pauseLabel.textContent = "PAUSE";
   started = true;
   panel.hidden = true;
   button.blur();
@@ -43,28 +46,48 @@ function pause() {
   if (started && !game.done) {
     paused = true;
     void audio?.context.suspend();
-    overlay("PAUSED", "RESUME [P]");
+    pauseLabel.textContent = "RESUME";
+    overlay("PAUSED", "QUIT [Q]");
   }
 }
-async function main() {
-  const draw = await renderer(document.querySelector("canvas")!);
+function showTitle() {
+  keys.clear();
+  started = paused = false;
+  void audio?.context.close();
+  audio = undefined;
+  game = new Game();
+  panel.hidden = false;
+  title.innerHTML = titleMarkup;
+  pauseLabel.textContent = "PAUSE";
+  button.blur();
+  score.textContent = "000000";
+  hull.textContent = "◆".repeat(game.hp);
+  lives.textContent = "LIVES ×" + game.lives;
   game.distance = 3100;
   game.y = 690;
   game.time = 2;
   game.enemies = [];
   button.disabled = false;
   button.textContent = "LAUNCH [SPACE]";
-  button.onclick = () => play();
+}
+async function main() {
+  const draw = await renderer(document.querySelector("canvas")!);
+  showTitle();
+  button.onclick = () => paused ? showTitle() : play();
   globalThis.addEventListener("keydown", (e) => {
     if (e.code === "Space") e.preventDefault();
     if (e.repeat) return;
+    if (paused && e.code === "KeyQ" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      showTitle();
+      return;
+    }
     if (e.code === "KeyN" && started && !paused) game.dodge();
     const stage = shortcuts.indexOf(e.key);
     if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && stage >= 0) {
       play(true, starts[stage]);
     }
     if (e.code === "KeyR") play(true);
-    if (e.code === "KeyP" && started && !game.done) {
+    if (e.code === "Escape" && started && !game.done) {
       if (paused) play();
       else pause();
     }
