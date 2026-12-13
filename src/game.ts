@@ -1,3 +1,4 @@
+import { advanceCrashes, type Crash, crash } from "./crashes.ts";
 import {
   farmerPose,
   type Lane,
@@ -22,7 +23,7 @@ export const feel = {
 };
 export type Point = { x: number; y: number };
 type Body = Point & { vx: number; vy: number; life: number };
-type Enemy = Point & {
+export type Enemy = Point & {
   kind: "boat" | "gun" | "tank" | WaveKind;
   lane?: Lane;
   roll?: number;
@@ -58,6 +59,7 @@ export class Game {
     this.loopCooldown = feel.loopCooldown;
     this.sound(170, 930, feel.loop * .48);
   }
+  crashes: Crash[] = [];
   enemies: Enemy[] = [];
   shots: Shot[] = [];
   sparks: Body[] = [];
@@ -194,6 +196,7 @@ export class Game {
     const previousDistance = this.distance;
     this.distance += feel.scroll * dt;
     this.effects.step(dt, feel.scroll);
+    advanceCrashes(this, dt, feel.scroll);
     this.volcano(dt);
     this.shield -= dt;
     this.loopCooldown = Math.max(0, this.loopCooldown - dt);
@@ -430,17 +433,18 @@ export class Game {
         this.burst(s, 4);
         if (e.hp <= 0) {
           this.score += 100;
-          this.effects.explode(
-            e,
-            e.kind === "airship" || e.kind === "tandem"
-              ? 1.45
-              : e.kind === "scout" || e.kind === "wasp"
-              ? .64
-              : e.route?.hull === "catamaran"
-              ? 1.28
-              : 1,
-          );
-          this.sound(230, 24, .45);
+          const falling = crash(e);
+          if (falling) {
+            this.crashes.push(falling);
+            this.effects.emit("flash", e.x, e.y, 0, 0, .18, 42);
+            this.sound(550, 62, falling.duration);
+          } else {
+            this.effects.explode(
+              e,
+              e.kind === "scout" || e.kind === "wasp" ? .64 : 1,
+            );
+            this.sound(230, 24, .45);
+          }
         }
         break;
       }

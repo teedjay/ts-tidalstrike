@@ -1,3 +1,4 @@
+import { type Crash, displacement } from "./crashes.ts";
 import { farmerPose, stats } from "./waves.ts";
 import type { Game } from "./game.ts";
 const ink = 0,
@@ -13,9 +14,114 @@ const ink = 0,
   skin = 10,
   olive = 12,
   army = 13;
+// The extra material bank carries descent progress in the fractional part.
+// The shader closes the gap to the shadow and puts wrecks behind live craft.
+function debris(data: number[], c: Crash) {
+  const age = c.age - c.duration;
+  const piece = (
+    x: number,
+    y: number,
+    w: number,
+    d: number,
+    angle: number,
+    spin: number,
+    color: number,
+    z = 1,
+  ) => {
+    data.push(c.x + x, c.y + y, angle, spin, 0, 0, z, color + 16.9, w, d, 4, 0);
+  };
+  // Torn panels tumble out during the fall, followed by a radial impact burst.
+  for (let i = 0; i < 18; i++) {
+    const early = i < 9;
+    const release = early ? .08 + i * .092 : 1;
+    const life = c.age - c.duration * release;
+    if (life < 0) continue;
+    const a = i * 2.4 + c.side;
+    const f = Math.min(1, life / (.46 + i % 4 * .09));
+    const r = (early ? 16 : 0) +
+      (1 - (1 - f) ** 2) * (35 + i % 5 * 14) * c.size;
+    const lift = 4 * f * (1 - f);
+    const origin = displacement(c, release);
+    const x = c.originX + origin.x - c.x + Math.cos(a) * r;
+    const y = c.originY + origin.y - c.y + Math.sin(a) * r + 23 * f - lift * 27;
+    piece(
+      x,
+      y,
+      (13 - i % 5) * c.size,
+      5 + i % 4,
+      a + f * 7,
+      f * 12,
+      i % 3 === 0 && f < 1 ? orange : i % 2 ? ink : slate,
+      4 + lift * 43,
+    );
+  }
+  if (age < 0) return;
+  const h = c.heading;
+  const water = c.kind === "boat" || c.kind === "cutter";
+  const width = c.size * (c.airborne ? 34 : 39);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4;
+    piece(
+      16 * Math.cos(a),
+      17 * Math.sin(a),
+      width,
+      22,
+      a,
+      0,
+      water ? slate : ink,
+      -9,
+    );
+  }
+  // Split blackened hull, broken wings or pontoons and exposed hot seams.
+  for (const k of [-1, 1]) {
+    piece(
+      k * 12 * Math.sin(h),
+      k * 12 * Math.cos(h),
+      width * .71,
+      29 * c.size,
+      h + k * .21,
+      k * .25,
+      slate,
+      4,
+    );
+    piece(
+      k * 20 * Math.cos(h),
+      -k * 20 * Math.sin(h),
+      water ? 10 : 31,
+      water ? 49 : 11,
+      h + k * .45,
+      .35,
+      ink,
+      6,
+    );
+  }
+  piece(0, 0, 17, 36, h, .32, ink, 9);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4;
+    piece(
+      10 * Math.cos(a),
+      11 * Math.sin(a),
+      7,
+      3,
+      a,
+      0,
+      age < 2.8 && Math.sin(c.age * 9 + i) > 0 ? gold : red,
+      15,
+    );
+  }
+}
+
 export function waveModels(g: Game) {
   const data: number[] = [];
-  for (const e of g.enemies) {
+  for (const e of [...g.enemies, ...g.crashes]) {
+    const falling = "duration" in e ? e as Crash : undefined;
+    if (falling) {
+      debris(data, falling);
+      if (falling.age >= falling.duration) continue;
+    }
+    const t = falling ? falling.age / falling.duration : 0;
+    const descent = falling?.airborne ? t * t : 0;
+    const scale = 1 - .47 * descent;
     if (!e.lane || e.y < -95 || Math.abs(e.x - g.cameraX - 300) > 440) continue;
     const part = (
       x: number,
@@ -28,18 +134,23 @@ export function waveModels(g: Game) {
       spin = 0,
       yaw = e.heading,
     ) => {
+      const envelope = e.kind === "balloon" && y >= 0;
+      const size = envelope ? 1 + t * (.95 + .06 * Math.sin(t * 24)) : scale;
+      if (t > .4 && Math.abs(x) > 28 && !envelope) return;
+      if (t > .7 && Math.abs(x) > 19 && !envelope) return;
+      const paint = e.flash > 0 && color !== ink ? white : color;
       data.push(
         e.x,
         e.y,
         yaw,
         e.roll ?? 0,
-        x,
-        y,
-        z,
-        e.flash > 0 && color !== ink ? white : color,
-        w,
-        d,
-        h,
+        x * size,
+        y * scale + (envelope ? 15 * t : e.kind === "balloon" ? -27 * t : 0),
+        z * size,
+        falling ? paint + 16 + .9 * descent : paint,
+        w * size,
+        d * size,
+        h * size,
         spin,
       );
     };
@@ -401,11 +512,13 @@ fn bankPart(p:vec3f,a:f32)->vec3f{
  let normals=array<vec3f,6>(vec3f(0,-1,0),vec3f(0,1,0),vec3f(-1,0,0),vec3f(1,0,0),vec3f(0,0,1),vec3f(0,0,-1));
  let normal=bankPart(normals[idx/6u],motion.w+size.w);
  let sun=dot(normal,vec3f(-.42,.38,.8));
- var color=vec4f(colors[u32(piece.w)]*select(select(.42,.71,sun>0.),1.,sun>.5),1.);
- var depth=.185-v.z*.001;
+ let falling=piece.w>=16.;
+ let descent=select(0.,fract(piece.w)/.9,falling);
+ var color=vec4f(colors[u32(piece.w)%16u]*select(select(.42,.71,sun>0.),1.,sun>.5),1.);
+ var depth=.185+.21*descent-v.z*.001;
  if(i>=36u){
- p+=vec2f(15.,20.);
- depth=.32;
+ p+=vec2f(15.,20.)*(1.-descent);
+ depth=.32+.15*descent;
  color=vec4f(.015,.02,.11,.36);
  }
  return Out(vec4f((p-vec2f(300.,450.))*camera.z*vec2f(1./300.,-1./450.),depth,1.),color);

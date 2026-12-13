@@ -477,3 +477,64 @@ Deno.test("City drivers turn smoothly, park, collide and move on", () => {
     }
   }
 });
+
+Deno.test("Large enemies score once, shed pieces and leave a map-fixed smoking wreck", () => {
+  for (
+    const kind of [
+      "airship",
+      "tandem",
+      "balloon",
+      "harvester",
+      "cutter",
+      "boat",
+    ]
+  ) {
+    const g = new Game();
+    const e = g.enemies.find((e) =>
+      e.kind === kind && (kind !== "boat" || e.route?.hull === "catamaran")
+    )!;
+    // Isolate crash particles from the volcano plume during the long scroll.
+    g.volcano = () => {};
+    g.distance = (e.lane?.entry ?? e.route!.d) + 170;
+    g.enemies = [e];
+    run(g, .1);
+    e.hp = 1;
+    g.shots = [{ x: e.x, y: e.y, life: 1, vx: 0, vy: 0, kind: "laser" }];
+    run(g, 1 / 120);
+    const c = g.crashes[0];
+    if (!c || g.score !== 100 || g.enemies.length) {
+      throw Error("Kill did not detach " + kind);
+    }
+    const start = waveModels(g);
+    run(g, c.duration * .6);
+    const burning = waveModels(g);
+    if (
+      !g.effects.particles.some((p) => p.kind === "fire") ||
+      g.effects.particles.some((p) => p.kind === "flash") || !burning.length
+    ) throw Error("Incorrect burn phase " + kind);
+    if (kind === "balloon") {
+      const envelope = (parts: Float32Array) =>
+        Math.max(...parts.filter((_, i) => i % 12 === 9));
+      if (envelope(burning) < 1.4 * envelope(start)) {
+        throw Error("No inflation");
+      }
+    }
+    run(g, c.duration * .4 + .05);
+    const flashes = g.effects.particles.filter((p) => p.kind === "flash");
+    if (flashes.length !== 1 || flashes[0].size < 180) {
+      throw Error("Impact missing " + kind);
+    }
+    const d = g.distance - c.y;
+    run(g, 2.5);
+    if (
+      Math.abs(g.distance - c.y - d) > .001 || g.score !== 100 ||
+      !waveModels(g).length || !g.effects.particles.some((p) =>
+        p.kind === "smoke"
+      )
+    ) throw Error("Wreck drifted or stopped smoking " + kind);
+    run(g, 12);
+    if (g.crashes.length || g.effects.particles.length) {
+      throw Error("Wreck not collected " + kind);
+    }
+  }
+});

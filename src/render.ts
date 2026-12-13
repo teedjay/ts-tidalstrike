@@ -49,7 +49,7 @@ export async function createScene(
       }],
     });
   const waveBuffer = device.createBuffer({
-    size: 65536,
+    size: 262144,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   const waveCamera = device.createBindGroup({
@@ -378,6 +378,14 @@ export async function createScene(
           break;
         }
         case "flash": {
+          if (r > 180) {
+            const radius = r * (1 - t * t);
+            for (let j = 0; j < 32; j++) {
+              set(p.x, p.y, 1, 1, j * Math.PI / 16);
+              box(tint(0xffed91, .84 * t), 2 + 6 * t, radius * .1, radius, 0);
+            }
+            set(p.x, p.y);
+          }
           for (let j = 0; j < 7; j++) {
             puff(
               tint(0xff7418, t * (.032 + .017 * j)),

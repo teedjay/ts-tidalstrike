@@ -4,7 +4,12 @@ import type { Game } from "./game.ts";
 export function enemyBlocks(game: Game) {
   const blocks: number[] = [];
   const ink = 10, steel = 11, light = 12, red = 13, gold = 14, olive = 15;
-  for (const e of game.enemies) {
+  for (
+    const e of [
+      ...game.enemies,
+      ...game.crashes.filter((c) => c.age < c.duration),
+    ]
+  ) {
     if (e.lane || e.y < -60 || Math.abs(e.x - game.cameraX - 300) > 360) {
       continue;
     }
