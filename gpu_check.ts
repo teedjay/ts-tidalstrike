@@ -133,13 +133,33 @@ Deno.test("City parallax, visible enemies and 3D loop projection", async () => {
         draw(scene);
       }
     }
+    // At matching zoom, well beyond the shockwave, only the initial kick
+    // should shift the scenery. Re-rendering a paused loop must be stable.
+    Object.assign(game, new Game(3100), {
+      hp: 0,
+      y: 450,
+      time: 3,
+      enemies: [],
+    });
+    game.loopTime = feel.loop - .06;
+    const kick = await capture(300), paused = await capture(300);
+    game.loopTime = .06;
+    const settled = await capture(300);
+    let moved = 0;
+    for (let i = 0; i < kick.length; i++) {
+      if (kick[i] !== paused[i]) throw Error("Shake advanced while paused");
+      if (i < width * 70 && kick[i] !== settled[i]) moved++;
+    }
+    if (moved < width * 15) {
+      throw Error("Loop kick did not move distant scenery");
+    }
     // Equal camera zoom, fixed clock, hidden ship. Only the traveling wave
     // should change the surface well inside the outer ring.
     for (const d of [200, 3800, 5400, 13200]) {
       Object.assign(game, new Game(d), { hp: 0, y: 450, time: 3, enemies: [] });
-      game.loopTime = feel.loop * .75;
+      game.loopTime = feel.loop * .58;
       const early = await capture(300);
-      game.loopTime = feel.loop * .25;
+      game.loopTime = feel.loop * .42;
       const late = await capture(300);
       let changed = 0;
       for (let i = 0; i < early.length; i++) {

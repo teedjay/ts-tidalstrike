@@ -1,17 +1,31 @@
-// Refract the finished scene so spray passes over aircraft and debris too.
+// Both effects move the finished scene, including aircraft and debris.
+export const shakeDuration = .46;
 // The HTML instruments stay still and legible above the playfield.
 const shader = `
 @group(0) @binding(0) var scene:texture_2d<f32>;
 @group(0) @binding(1) var linearSampler:sampler;
 @group(0) @binding(2) var<uniform> surge:vec4f;
-@vertex fn screen(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{
- return vec4f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.,0.,1.);
+@group(0) @binding(3) var<uniform> camera:vec4f;
+struct ScreenVertex {
+ @builtin(position) pos:vec4f,
+ @location(0) uv:vec2f,
+}
+@vertex fn screen(@builtin(vertex_index) i:u32)->ScreenVertex{
+ let clip=vec2f(f32(i&1u)*4.-1.,f32(i>>1u)*4.-1.);
+ let t=camera.w;
+ // A fast kick and damped aftershocks. Crop just enough to hide the edges.
+ let decay=1.-t;
+ let strength=decay*decay*smoothstep(0.,.045,t);
+ let kick=vec2f(7.*sin(33.*t)+3.*sin(61.*t),9.*sin(42.*t)+4.*sin(24.*t));
+ let uv=clip*vec2f(.5,-.5)*(1.-.035*strength)+.5+kick*strength/vec2f(600.,900.);
+ return ScreenVertex(vec4f(clip,0.,1.),uv);
 }
 fn hash(p:vec2f)->f32{
  return fract(sin(dot(p,vec2f(12.9898,78.233)))*43758.54);
 }
-@fragment fn breaker(@builtin(position) pos:vec4f)->@location(0) vec4f{
- let uv=pos.xy/vec2f(textureDimensions(scene));
+@fragment fn breaker(v:ScreenVertex)->@location(0) vec4f{
+ let uv=v.uv;
+ if(surge.w>=0.){return textureSampleLevel(scene,linearSampler,uv,0.);}
  let p=uv*vec2f(600.,900.);
  let along=p.x+p.y;
  let t=surge.z;
@@ -34,11 +48,12 @@ fn hash(p:vec2f)->f32{
  return vec4f(mix(color,vec3f(.91,1.,1.),foam),1.);
 }
 `;
-export async function createTsunami(
+export async function createScreenEffects(
   device: GPUDevice,
   format: GPUTextureFormat,
   canvas: { width: number; height: number },
   surge: GPUBuffer,
+  camera: GPUBuffer,
 ) {
   const module = device.createShaderModule({ code: shader });
   const pipeline = await device.createRenderPipelineAsync({
@@ -63,6 +78,7 @@ export async function createTsunami(
         }),
       },
       { binding: 2, resource: { buffer: surge } },
+      { binding: 3, resource: { buffer: camera } },
     ],
   });
   return {

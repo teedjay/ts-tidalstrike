@@ -1,5 +1,5 @@
 import { cloudCount, snowCount } from "./weather.ts";
-import { createTsunami } from "./tsunami.ts";
+import { createScreenEffects, shakeDuration } from "./tsunami.ts";
 import { arcadeText } from "./arcade.ts";
 import { robotPose } from "./loadout.ts";
 import { rounds } from "./projectiles.ts";
@@ -56,7 +56,13 @@ export async function createScene(
       resource: { buffer: camera },
     }],
   });
-  const tsunami = await createTsunami(device, format, canvas, surge);
+  const screenEffects = await createScreenEffects(
+    device,
+    format,
+    canvas,
+    surge,
+    camera,
+  );
   const uniforms = (pipeline: GPURenderPipeline) =>
     device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
@@ -670,12 +676,16 @@ export async function createScene(
       new Float32Array([g.distance, g.time, canvas.width, canvas.height]),
     );
     device.queue.writeBuffer(buffer, 0, data, 0, index);
+    const shake = g.loopTime
+      ? Math.min(1, (feel.loop - g.loopTime) / shakeDuration)
+      : 1;
     device.queue.writeBuffer(
       camera,
       0,
-      new Float32Array([g.eyeX - offset, offset, zoom, 0]),
+      new Float32Array([g.eyeX - offset, offset, zoom, shake]),
     );
     const sweeping = g.tsunamiTime > 0;
+    const composite = sweeping || shake < 1;
     const bomb = g.loopTime ? undefined : g.bombWave;
     device.queue.writeBuffer(
       surge,
@@ -699,7 +709,7 @@ export async function createScene(
         depthStoreOp: "discard",
       },
       colorAttachments: [{
-        view: sweeping ? tsunami.view : output,
+        view: composite ? screenEffects.view : output,
         loadOp: "clear",
         storeOp: "store",
       }],
@@ -767,7 +777,7 @@ export async function createScene(
       pass.draw(36, text.length / 12);
     }
     pass.end();
-    if (sweeping) tsunami.draw(encoder, output);
+    if (composite) screenEffects.draw(encoder, output);
     device.queue.submit([encoder.finish()]);
   };
 }
